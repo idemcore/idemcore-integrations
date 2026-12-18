@@ -240,22 +240,28 @@ def test_configure_base_url_precedence(monkeypatch):
 @pytest.mark.parametrize("bad", ["ftp://example.test", "not a url"])
 def test_configure_rejects_bad_base_url(monkeypatch, bad):
     monkeypatch.setenv("IDEMCORE_API_KEY", TEST_KEY)
+    adapter = IdemcoreAdapter()
+    entity = _entity(model_endpoint=bad)
     with pytest.raises(ValueError):
-        IdemcoreAdapter().configure(_entity(model_endpoint=bad))
+        adapter.configure(entity)
 
 
 @pytest.mark.parametrize("bad", ["abc", 0, -5])
 def test_configure_rejects_bad_timeout(monkeypatch, bad):
     monkeypatch.setenv("IDEMCORE_API_KEY", TEST_KEY)
+    adapter = IdemcoreAdapter()
+    entity = _entity(params={"timeout": bad})
     with pytest.raises(ValueError):
-        IdemcoreAdapter().configure(_entity(params={"timeout": bad}))
+        adapter.configure(entity)
 
 
 @pytest.mark.parametrize("bad", ["abc", 0, -1, True])
 def test_configure_rejects_bad_max_attempts(monkeypatch, bad):
     monkeypatch.setenv("IDEMCORE_API_KEY", TEST_KEY)
+    adapter = IdemcoreAdapter()
+    entity = _entity(params={"max_attempts": bad})
     with pytest.raises(ValueError):
-        IdemcoreAdapter().configure(_entity(params={"max_attempts": bad}))
+        adapter.configure(entity)
 
 
 def test_configure_max_attempts_and_timeout_strings(monkeypatch):
@@ -529,11 +535,14 @@ def test_verify_receipt_signature_ok_and_tampered():
     ok = verify_receipt_signature(
         receipt, expected_sha256=compute_receipt_sha256(receipt)
     )
-    assert ok["valid"] is True and ok["reason"] == "ok"
-    assert ok["signature_verified"] and ok["hash_verified"]
+    assert ok["valid"] is True
+    assert ok["reason"] == "ok"
+    assert ok["signature_verified"]
+    assert ok["hash_verified"]
     bad = dict(receipt, output_tokens=8)
     res = verify_receipt_signature(bad)
-    assert res["valid"] is False and res["reason"] == "invalid_signature"
+    assert res["valid"] is False
+    assert res["reason"] == "invalid_signature"
     res = verify_receipt_signature(receipt, expected_sha256="00" * 32)
     assert res["reason"] == "sha256_mismatch"
     res = verify_receipt_signature(None)

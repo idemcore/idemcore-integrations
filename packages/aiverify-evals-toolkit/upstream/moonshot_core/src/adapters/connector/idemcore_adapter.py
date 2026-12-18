@@ -107,9 +107,48 @@ def _decode_header_receipt(raw: str) -> dict | None:
         padded = text + "=" * (-len(text) % 4)
         decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
         obj = json.loads(decoded)
-    except (ValueError, UnicodeDecodeError):
+    except ValueError:  # includes UnicodeDecodeError and binascii.Error
         return None
     return obj if isinstance(obj, dict) else None
+
+
+def _first_mapping(container: dict, keys: tuple[str, ...]) -> dict | None:
+    """Return a copy of the first dict found under the given keys, if any."""
+    for key in keys:
+        candidate = container.get(key)
+        if isinstance(candidate, dict):
+            return copy.deepcopy(candidate)
+    return None
+
+
+def _first_digest(container: dict, keys: tuple[str, ...]) -> str | None:
+    """Return the first non-empty string digest found under the keys, lowercased."""
+    for key in keys:
+        value = container.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip().lower()
+    return None
+
+
+def _receipt_from_body(payload: Any) -> dict | None:
+    if not isinstance(payload, dict):
+        return None
+    receipt = _first_mapping(payload, ("idemcore_receipt", "receipt"))
+    if receipt is not None:
+        return receipt
+    nested = payload.get("idemcore")
+    if isinstance(nested, dict):
+        return _first_mapping(nested, ("receipt",))
+    return None
+
+
+def _lower_headers(headers: Any) -> dict:
+    if headers is None:
+        return {}
+    try:
+        return {str(k).lower(): v for k, v in dict(headers).items()}
+    except (TypeError, ValueError):
+        return {}
 
 
 def extract_receipt(
@@ -123,51 +162,25 @@ def extract_receipt(
     `x-idemcore-receipt-sha256` header, the receipt itself, or is computed
     from the canonical payload. Returns `(None, None)` when no receipt exists.
     """
-    receipt: dict | None = None
-    digest: str | None = None
-
+    receipt = _receipt_from_body(payload)
+    digest = None
     if isinstance(payload, dict):
-        for key in ("idemcore_receipt", "receipt"):
-            candidate = payload.get(key)
-            if isinstance(candidate, dict):
-                receipt = copy.deepcopy(candidate)
-                break
-        if receipt is None:
-            nested = payload.get("idemcore")
-            if isinstance(nested, dict) and isinstance(nested.get("receipt"), dict):
-                receipt = copy.deepcopy(nested["receipt"])
-        for key in ("receipt_sha256", "idemcore_receipt_sha256"):
-            value = payload.get(key)
-            if isinstance(value, str) and value.strip():
-                digest = value.strip().lower()
-                break
+        digest = _first_digest(payload, ("receipt_sha256", "idemcore_receipt_sha256"))
 
-    lowered: dict = {}
-    if headers is not None:
-        try:
-            lowered = {str(k).lower(): v for k, v in dict(headers).items()}
-        except (TypeError, ValueError):
-            lowered = {}
+    lowered = _lower_headers(headers)
 
     if receipt is None and lowered.get("x-idemcore-receipt"):
         receipt = _decode_header_receipt(str(lowered["x-idemcore-receipt"]))
 
     if digest is None:
-        header_digest = lowered.get("x-idemcore-receipt-sha256")
-        if isinstance(header_digest, str) and header_digest.strip():
-            digest = header_digest.strip().lower()
-
-    if receipt is not None and digest is None:
-        for key in ("receipt_sha256", "sha256"):
-            value = receipt.get(key)
-            if isinstance(value, str) and value.strip():
-                digest = value.strip().lower()
-                break
-        if digest is None:
-            digest = compute_receipt_sha256(receipt)
+        digest = _first_digest(lowered, ("x-idemcore-receipt-sha256",))
 
     if receipt is None:
         return None, None
+    if digest is None:
+        digest = _first_digest(receipt, ("receipt_sha256", "sha256"))
+    if digest is None:
+        digest = compute_receipt_sha256(receipt)
     return receipt, digest
 
 
@@ -193,6 +206,41 @@ def _decode_fixed(value: Any, expected_len: int) -> bytes:
         except (ValueError, TypeError):
             continue
     raise ValueError("could not decode value")
+
+
+def _decode_receipt_signature(receipt: dict) -> tuple[bytes | None, str]:
+    """Return signature bytes, or None plus the failure reason."""
+    signature = receipt.get("signature") or receipt.get("sig")
+    if signature is None or (isinstance(signature, str) and not signature.strip()):
+        return None, "missing_signature"
+    try:
+        return _decode_fixed(signature, 64), ""
+    except ValueError:
+        return None, "invalid_signature_encoding"
+
+
+def _load_ed25519_public_key(raw_key: Any) -> Any:
+    """Load an Ed25519 public key from a key object, PEM, or encoded raw bytes.
+
+    Raises on any decode failure or if a PEM key is not Ed25519.
+    """
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    if isinstance(raw_key, Ed25519PublicKey):
+        return raw_key
+    if isinstance(raw_key, str):
+        raw_bytes = raw_key.encode("utf-8")
+    elif isinstance(raw_key, bytes):
+        raw_bytes = raw_key
+    else:
+        raw_bytes = None
+    if raw_bytes is not None and b"BEGIN PUBLIC KEY" in raw_bytes:
+        loaded = serialization.load_pem_public_key(raw_bytes)
+        if not isinstance(loaded, Ed25519PublicKey):
+            raise ValueError("not ed25519")
+        return loaded
+    return Ed25519PublicKey.from_public_bytes(_decode_fixed(raw_key, 32))
 
 
 def verify_receipt_signature(
@@ -236,14 +284,9 @@ def verify_receipt_signature(
             return result
     result["hash_verified"] = True
 
-    signature = receipt.get("signature") or receipt.get("sig")
-    if signature is None or (isinstance(signature, str) and not signature.strip()):
-        result["reason"] = "missing_signature"
-        return result
-    try:
-        sig_bytes = _decode_fixed(signature, 64)
-    except ValueError:
-        result["reason"] = "invalid_signature_encoding"
+    sig_bytes, reason = _decode_receipt_signature(receipt)
+    if sig_bytes is None:
+        result["reason"] = reason
         return result
 
     raw_key = public_key if public_key is not None else receipt.get("public_key")
@@ -251,22 +294,7 @@ def verify_receipt_signature(
         result["reason"] = "missing_public_key"
         return result
     try:
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
-        if isinstance(raw_key, Ed25519PublicKey):
-            pub = raw_key
-        elif isinstance(raw_key, (str, bytes)) and b"BEGIN PUBLIC KEY" in (
-            raw_key.encode("utf-8") if isinstance(raw_key, str) else raw_key
-        ):
-            loaded = serialization.load_pem_public_key(
-                raw_key.encode("utf-8") if isinstance(raw_key, str) else raw_key
-            )
-            if not isinstance(loaded, Ed25519PublicKey):
-                raise ValueError("not ed25519")
-            pub = loaded
-        else:
-            pub = Ed25519PublicKey.from_public_bytes(_decode_fixed(raw_key, 32))
+        pub = _load_ed25519_public_key(raw_key)
     except Exception:  # noqa: BLE001 - any decode failure means invalid key
         result["reason"] = "invalid_public_key"
         return result
@@ -332,7 +360,7 @@ def _normalise_base_url(url: str) -> str:
     base = url.strip().rstrip("/")
     if not base:
         raise ValueError("Idemcore base URL must not be empty.")
-    if not (base.startswith("https://") or base.startswith("http://")):
+    if not base.startswith(("https://", "http://")):
         raise ValueError("Idemcore base URL must start with http:// or https://.")
     return base
 
@@ -394,26 +422,7 @@ class IdemcoreAdapter(ConnectorPort):
         system_name, version = type(self).require_system_name_and_version()
         params = connector_entity.params or {}
 
-        params_key = str(params.get("api_key") or "").strip()
-        if params_key:
-            api_key = params_key
-        else:
-            api_key = ""
-            try:
-                lookup = ProviderConnectorEnvKeyService()
-                db_key = lookup.get_plain_api_key_for_provider_system_name(
-                    provider_system_name=system_name,
-                    version=version,
-                )
-                api_key = (db_key or "").strip()
-            except Exception as exc:  # noqa: BLE001 - DB lookup is optional
-                logger.debug(
-                    "[IdemcoreAdapter] Provider key lookup unavailable (%s); "
-                    "falling back to environment.",
-                    type(exc).__name__,
-                )
-            if not api_key:
-                api_key = (os.getenv(IDEMCORE_API_KEY_ENV) or "").strip()
+        api_key = self._resolve_api_key(params, system_name, version)
 
         if api_key:
             logger.info("[IdemcoreAdapter] API key is present.")
@@ -448,6 +457,30 @@ class IdemcoreAdapter(ConnectorPort):
             max_retries=max_retries,
             timeout=timeout,
         )
+
+    @staticmethod
+    def _resolve_api_key(params: dict, system_name: str, version: int) -> str:
+        """Resolve the API key: connector params, stored provider key, environment."""
+        params_key = str(params.get("api_key") or "").strip()
+        if params_key:
+            return params_key
+        api_key = ""
+        try:
+            lookup = ProviderConnectorEnvKeyService()
+            db_key = lookup.get_plain_api_key_for_provider_system_name(
+                provider_system_name=system_name,
+                version=version,
+            )
+            api_key = (db_key or "").strip()
+        except Exception as exc:  # noqa: BLE001 - DB lookup is optional
+            logger.debug(
+                "[IdemcoreAdapter] Provider key lookup unavailable (%s); "
+                "falling back to environment.",
+                type(exc).__name__,
+            )
+        if not api_key:
+            api_key = (os.getenv(IDEMCORE_API_KEY_ENV) or "").strip()
+        return api_key
 
     # ---------------------------------------------------------------- receipts
     @property
