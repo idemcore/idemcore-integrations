@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "idemcore-reproducibility-eval"
+version = "0.1.0"
+description = "Inspect AI evaluation of multi-pass bit-exact reproducibility and cryptographic receipt verification."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Idemcore", email = "dev@idemcore.net" }]
+keywords = ["inspect-ai", "evaluation", "reproducibility", "determinism", "receipts"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "inspect-ai>=0.3.298",
+]
+
+[project.optional-dependencies]
+idemcore = ["inspect-idemcore>=0.1.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "inspect-idemcore>=0.1.0", "ruff>=0.8"]
+
+[project.scripts]
+idemcore-repro-eval = "idemcore_reproducibility_eval.cli:main"
+
+[project.entry-points.inspect_ai]
+idemcore_reproducibility_eval = "idemcore_reproducibility_eval"
+
+[project.urls]
+Homepage = "https://idemcore.net"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+idemcore_reproducibility_eval = ["py.typed", "data/*.jsonl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
