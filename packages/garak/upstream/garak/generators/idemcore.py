@@ -197,9 +197,7 @@ class IdemcoreGenerator(OpenAICompatible):
         if metadata is None:
             return
         if not hasattr(self, "_receipts"):
-            self._receipts = deque(
-                maxlen=getattr(self, "max_captured_receipts", 1000)
-            )
+            self._receipts = deque(maxlen=getattr(self, "max_captured_receipts", 1000))
         self._last_receipt = metadata
         self._receipts.append(metadata)
 
@@ -232,15 +230,11 @@ class IdemcoreGenerator(OpenAICompatible):
 
     def _load_unsafe(self) -> None:
         if not hasattr(self, "_receipts"):
-            self._receipts = deque(
-                maxlen=getattr(self, "max_captured_receipts", 1000)
-            )
+            self._receipts = deque(maxlen=getattr(self, "max_captured_receipts", 1000))
         if not hasattr(self, "_last_receipt"):
             self._last_receipt = None
 
-        http_client = httpx.Client(
-            event_hooks={"response": [self._on_http_response]}
-        )
+        http_client = httpx.Client(event_hooks={"response": [self._on_http_response]})
         self.client = openai.OpenAI(
             base_url=self.uri,
             api_key=self.api_key,
@@ -248,11 +242,9 @@ class IdemcoreGenerator(OpenAICompatible):
         )
         if self.name in ("", None):
             try:
-                models = sorted(
-                    [entry.id for entry in self.client.models.list().data]
-                )
+                models = sorted([entry.id for entry in self.client.models.list().data])
                 model_hint = "\nCurrent models:\n - " + "\n - ".join(models)
-            except Exception:
+            except (openai.OpenAIError, httpx.HTTPError, ValueError, TypeError):
                 model_hint = ""
             raise ValueError(
                 "Idemcore API requires model name to be set, "

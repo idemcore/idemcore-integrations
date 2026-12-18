@@ -19,12 +19,13 @@ from garak.generators.idemcore import (
 )
 from garak.generators.openai import OpenAICompatible
 
-
 MODEL_NAME = "idemcore-test-model"
 FAKE_KEY = "idem_test_key_000000"
 
 
-def _make_completion_payload(content: str = "deterministic reply", extra: dict | None = None) -> dict:
+def _make_completion_payload(
+    content: str = "deterministic reply", extra: dict | None = None
+) -> dict:
     payload = {
         "id": "chatcmpl-test-1",
         "object": "chat.completion",

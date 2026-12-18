@@ -26,7 +26,6 @@ import pytest
 
 from idemcore_garak.receipts import extract_receipt_metadata as pkg_extract_receipt
 
-
 UPSTREAM_GENERATOR_PATH = (
     pathlib.Path(__file__).resolve().parents[1]
     / "upstream"
@@ -42,12 +41,15 @@ def _ensure_garak_available() -> None:
     """Install a minimal contract-faithful garak shim if garak is not installed."""
     try:
         import garak.generators.openai  # noqa: F401
+
         return
     except ImportError:
         pass
 
     garak_pkg = types.ModuleType("garak")
-    garak_pkg._config = types.SimpleNamespace(plugins=types.SimpleNamespace(generators={}))
+    garak_pkg._config = types.SimpleNamespace(
+        plugins=types.SimpleNamespace(generators={})
+    )
 
     exc_mod = types.ModuleType("garak.exception")
 
@@ -449,7 +451,9 @@ def test_receipt_capture_from_body_and_disabled_flag():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
-            json=_make_completion("body-receipt", extra={"idemcore_receipt": body_receipt}),
+            json=_make_completion(
+                "body-receipt", extra={"idemcore_receipt": body_receipt}
+            ),
             headers={"content-type": "application/json"},
         )
 

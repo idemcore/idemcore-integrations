@@ -46,9 +46,11 @@ The files under `upstream/` mirror the exact directory layout of `NVIDIA/garak`:
 | `upstream/garak/generators/idemcore.py` | `garak/generators/idemcore.py` |
 | `upstream/tests/generators/test_idemcore.py` | `tests/generators/test_idemcore.py` |
 | `upstream/docs/source/generators/idemcore.rst` | `docs/source/generators/idemcore.rst` |
+| `upstream/docs/source/index_generators.rst` | `docs/source/index_generators.rst` (adds `generators/idemcore` in alphabetical order) |
 
-In `NVIDIA/garak`, also add `generators/idemcore` in alphabetical order to
-`docs/source/index_generators.rst`.
+The staged `upstream/docs/source/index_generators.rst` is upstream's file with
+`generators/idemcore` added in alphabetical order, so it can replace
+`docs/source/index_generators.rst` directly.
 
 ## Running Tests Locally
 
