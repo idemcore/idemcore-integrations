@@ -18,6 +18,7 @@ be copied into an `aiverify-evals-toolkit` checkout unchanged:
 | --- | --- |
 | `upstream/moonshot_core/src/adapters/connector/idemcore_adapter.py` | `moonshot_core/src/adapters/connector/idemcore_adapter.py` (built-in connector) |
 | `upstream/moonshot_core/tests/adapters/connector/test_idemcore_adapter.py` | `moonshot_core/tests/adapters/connector/test_idemcore_adapter.py` |
+| `upstream/moonshot_core/tests/adapters/connector/fixtures/idemcore_vectors_r2.json` | `moonshot_core/tests/adapters/connector/fixtures/idemcore_vectors_r2.json` (public r2 receipt test vector) |
 | `upstream/moonshot_core/benchmark-extensions/idemcore_moonshot_config.snippet.yaml` | entry for an extension `benchmark-extensions/moonshot_config.yaml` or for `moonshot_core/moonshot_config.yaml` |
 | `run_upstream_tests.sh` | local test driver (not part of the upstream diff) |
 
@@ -37,6 +38,9 @@ cp upstream/moonshot_core/src/adapters/connector/idemcore_adapter.py \
   aiverify-evals-toolkit/moonshot_core/src/adapters/connector/
 cp upstream/moonshot_core/tests/adapters/connector/test_idemcore_adapter.py \
   aiverify-evals-toolkit/moonshot_core/tests/adapters/connector/
+mkdir -p aiverify-evals-toolkit/moonshot_core/tests/adapters/connector/fixtures
+cp upstream/moonshot_core/tests/adapters/connector/fixtures/idemcore_vectors_r2.json \
+  aiverify-evals-toolkit/moonshot_core/tests/adapters/connector/fixtures/
 ```
 
 ## Configure
@@ -103,7 +107,10 @@ Offline check:
 ```python
 from adapters.connector.idemcore_adapter import verify_receipt_signature
 
-result = verify_receipt_signature(receipt, expected_sha256=receipt_sha256)
+# public_key: base64url Ed25519 public key, e.g. the "x" value of the key's JWK
+result = verify_receipt_signature(
+    receipt, public_key=public_key, expected_sha256=receipt_sha256
+)
 print(result["valid"], result["reason"])
 ```
 
@@ -129,7 +136,8 @@ Once approved for upstream submission, the upstream pull request would contain:
 
 1. `moonshot_core/src/adapters/connector/idemcore_adapter.py` (new file)
 2. `moonshot_core/tests/adapters/connector/test_idemcore_adapter.py` (new file)
-3. optionally, a sample `idemcore_adapter` entry in
+3. `moonshot_core/tests/adapters/connector/fixtures/idemcore_vectors_r2.json` (new file, public r2 receipt test vector)
+4. optionally, a sample `idemcore_adapter` entry in
    `moonshot_core/moonshot_config.yaml` (commented out, as for other optional
    connectors), taken from the snippet file
 
