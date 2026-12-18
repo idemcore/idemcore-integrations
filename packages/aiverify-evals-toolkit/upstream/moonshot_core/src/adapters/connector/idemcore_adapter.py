@@ -7,8 +7,10 @@ checked later with the public Idemcore verifier.
 Drop-in module: place this file at
 `moonshot_core/src/adapters/connector/idemcore_adapter.py` (built-in) or at
 `benchmark-extensions/adapters/connector/idemcore_adapter.py` (extension).
-The toolkit instantiates the class defined in this module, so this module
-defines exactly one class.
+The toolkit loader instantiates the first class defined in this module when
+classes are sorted by name. This module defines two classes,
+``IdemcoreAdapter`` and ``IdemcoreConnectorResponseEntity``, and
+``IdemcoreAdapter`` sorts ahead of the response class.
 """
 
 import base64
@@ -56,6 +58,9 @@ _IDEMCORE_EXTRA_STRIP_KEYS = frozenset(
 )
 
 _SIGNATURE_FIELDS = frozenset({"signature", "sig"})
+# Domain prefix that Idemcore prepends to the canonical receipt JSON before
+# signing (same value for r1 and r2 receipts; see the public Idemcore SDK).
+RECEIPT_SIGNING_DOMAIN = b"idemcore-receipt/r1\n"
 _TRUE_STRINGS = frozenset({"1", "true", "yes", "on"})
 
 
@@ -68,6 +73,19 @@ def canonical_receipt_bytes(receipt: dict) -> bytes:
     return json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
+
+
+def receipt_signing_payload(receipt: dict) -> bytes:
+    """Bytes covered by an Idemcore receipt signature.
+
+    ``RECEIPT_SIGNING_DOMAIN`` followed by the canonical JSON of the receipt
+    without its ``signature`` field.
+    """
+    payload = {k: v for k, v in receipt.items() if k != "signature"}
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return RECEIPT_SIGNING_DOMAIN + canonical
 
 
 def compute_receipt_sha256(receipt: dict) -> str:
@@ -185,6 +203,11 @@ def verify_receipt_signature(
 ) -> dict:
     """Offline Ed25519 + canonical SHA-256 check of an Idemcore receipt.
 
+    The Ed25519 signature is checked over ``"idemcore-receipt/r1\n"`` plus the
+    canonical JSON of the receipt without its ``signature`` field, as the public
+    Idemcore verifier does. ``receipt_sha256`` is the SHA-256 of the canonical
+    receipt payload without signature fields.
+
     Returns a dict with `valid` (bool), `reason` (str), `receipt_sha256`,
     `key_id`, `signature_verified` and `hash_verified`. The public key is
     taken from `public_key` or from the receipt's `public_key` field.
@@ -249,7 +272,7 @@ def verify_receipt_signature(
         return result
 
     try:
-        pub.verify(sig_bytes, canonical)
+        pub.verify(sig_bytes, receipt_signing_payload(receipt))
     except Exception:  # noqa: BLE001 - InvalidSignature or malformed input
         result["reason"] = "invalid_signature"
         return result

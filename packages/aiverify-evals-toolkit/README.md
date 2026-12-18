@@ -109,7 +109,10 @@ print(result["valid"], result["reason"])
 
 `verify_receipt_signature` checks the canonical SHA-256 digest and the Ed25519
 signature, using the public key passed in or the `public_key` field of the
-receipt. Saved receipts can also be checked with the public Idemcore verifier.
+receipt. The signature is checked over `"idemcore-receipt/r1\n"` plus the
+canonical JSON of the receipt without its `signature` field, the same way the
+public Idemcore verifier checks r1 and r2 receipts. The unit tests include the
+public `vectors_r2.json` receipt. Saved receipts can also be checked with the public Idemcore verifier.
 
 ## Tests
 

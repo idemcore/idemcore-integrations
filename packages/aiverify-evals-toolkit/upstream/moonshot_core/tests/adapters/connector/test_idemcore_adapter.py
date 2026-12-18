@@ -7,12 +7,11 @@ import asyncio
 import base64
 import inspect
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+import os
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from adapters.connector import idemcore_adapter as mod
 from adapters.connector.idemcore_adapter import (
     DEFAULT_IDEMCORE_BASE_URL,
@@ -22,6 +21,7 @@ from adapters.connector.idemcore_adapter import (
     extract_receipt,
     verify_receipt_signature,
 )
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from domain.entities.connector_entity import ConnectorEntity
 from domain.entities.connector_response_entity import ConnectorResponseEntity
 from domain.ports.connector_port import ConnectorPort
@@ -68,7 +68,7 @@ def _signed_receipt():
         "key_id": "ed25519:test",
         "public_key": base64.urlsafe_b64encode(pub).decode("ascii").rstrip("="),
     }
-    sig = priv.sign(mod.canonical_receipt_bytes(receipt))
+    sig = priv.sign(mod.receipt_signing_payload(receipt))
     receipt["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return receipt
 
@@ -173,7 +173,9 @@ def test_configure_defaults(monkeypatch):
         a.configure(_entity())
     kwargs = cls.call_args.kwargs
     assert kwargs["api_key"] == TEST_KEY
-    assert kwargs["base_url"] == DEFAULT_IDEMCORE_BASE_URL == "https://api.idemcore.net/v1"
+    assert (
+        kwargs["base_url"] == DEFAULT_IDEMCORE_BASE_URL == "https://api.idemcore.net/v1"
+    )
     assert kwargs["timeout"] == 120.0
     assert kwargs["max_retries"] >= 0
 
@@ -187,15 +189,24 @@ def test_configure_params_key_wins(monkeypatch):
 
 def test_configure_db_key_before_env(monkeypatch, _no_db_key_and_clean_env):
     monkeypatch.setenv("IDEMCORE_API_KEY", "env-key")
-    _no_db_key_and_clean_env.return_value.get_plain_api_key_for_provider_system_name.return_value = "db-key"
+    _no_db_key_and_clean_env.return_value.get_plain_api_key_for_provider_system_name.return_value = (
+        "db-key"
+    )
     with patch("adapters.connector.idemcore_adapter.AsyncOpenAI") as cls:
         IdemcoreAdapter().configure(_entity())
     assert cls.call_args.kwargs["api_key"] == "db-key"
-    call = _no_db_key_and_clean_env.return_value.get_plain_api_key_for_provider_system_name
-    assert call.call_args.kwargs == {"provider_system_name": "idemcore_adapter", "version": 1}
+    call = (
+        _no_db_key_and_clean_env.return_value.get_plain_api_key_for_provider_system_name
+    )
+    assert call.call_args.kwargs == {
+        "provider_system_name": "idemcore_adapter",
+        "version": 1,
+    }
 
 
-def test_configure_db_lookup_failure_falls_back_to_env(monkeypatch, _no_db_key_and_clean_env):
+def test_configure_db_lookup_failure_falls_back_to_env(
+    monkeypatch, _no_db_key_and_clean_env
+):
     monkeypatch.setenv("IDEMCORE_API_KEY", "env-key")
     _no_db_key_and_clean_env.side_effect = RuntimeError("db unavailable")
     with patch("adapters.connector.idemcore_adapter.AsyncOpenAI") as cls:
@@ -250,7 +261,9 @@ def test_configure_rejects_bad_max_attempts(monkeypatch, bad):
 def test_configure_max_attempts_and_timeout_strings(monkeypatch):
     monkeypatch.setenv("IDEMCORE_API_KEY", TEST_KEY)
     with patch("adapters.connector.idemcore_adapter.AsyncOpenAI") as cls:
-        IdemcoreAdapter().configure(_entity(params={"max_attempts": "4", "timeout": "30"}))
+        IdemcoreAdapter().configure(
+            _entity(params={"max_attempts": "4", "timeout": "30"})
+        )
     assert cls.call_args.kwargs["max_retries"] == 3
     assert cls.call_args.kwargs["timeout"] == 30.0
 
@@ -275,7 +288,9 @@ def test_response_with_body_receipt(monkeypatch):
     assert req.headers["authorization"] == "Bearer " + TEST_KEY
     sent = json.loads(req.content)
     assert sent["model"] == "qwen3.8-27b-idna"
-    assert sent["messages"] == [{"role": "user", "content": "What is the capital of France?"}]
+    assert sent["messages"] == [
+        {"role": "user", "content": "What is the capital of France?"}
+    ]
     assert sent["max_tokens"] == 64
 
 
@@ -283,12 +298,17 @@ def test_response_with_header_receipt_base64url(monkeypatch):
     receipt = _signed_receipt()
     enc = base64.urlsafe_b64encode(json.dumps(receipt).encode()).decode().rstrip("=")
     digest = compute_receipt_sha256(receipt)
-    rec = _Recorder([
-        _json_response(
-            _body(),
-            headers={"x-idemcore-receipt": enc, "X-Idemcore-Receipt-Sha256": digest.upper()},
-        )
-    ])
+    rec = _Recorder(
+        [
+            _json_response(
+                _body(),
+                headers={
+                    "x-idemcore-receipt": enc,
+                    "X-Idemcore-Receipt-Sha256": digest.upper(),
+                },
+            )
+        ]
+    )
     a = _adapter(rec, monkeypatch=monkeypatch)
     out = _run(a)
     assert out.idemcore_receipt == receipt
@@ -297,9 +317,9 @@ def test_response_with_header_receipt_base64url(monkeypatch):
 
 def test_response_with_header_receipt_plain_json(monkeypatch):
     receipt = _signed_receipt()
-    rec = _Recorder([
-        _json_response(_body(), headers={"x-idemcore-receipt": json.dumps(receipt)})
-    ])
+    rec = _Recorder(
+        [_json_response(_body(), headers={"x-idemcore-receipt": json.dumps(receipt)})]
+    )
     a = _adapter(rec, monkeypatch=monkeypatch)
     out = _run(a)
     assert out.idemcore_receipt == receipt
@@ -310,7 +330,9 @@ def test_response_without_receipt_degrades_cleanly(monkeypatch):
     rec = _Recorder([_json_response(_body())])
     a = _adapter(rec, monkeypatch=monkeypatch)
     out = _run(a)
-    assert type(out) is ConnectorResponseEntity or isinstance(out, ConnectorResponseEntity)
+    assert type(out) is ConnectorResponseEntity or isinstance(
+        out, ConnectorResponseEntity
+    )
     assert out.response == "The capital of France is Paris."
     assert out.idemcore_receipt is None
     assert out.idemcore_receipt_sha256 is None
@@ -320,7 +342,9 @@ def test_response_without_receipt_degrades_cleanly(monkeypatch):
 
 def test_require_receipt_raises_when_missing(monkeypatch):
     rec = _Recorder([_json_response(_body())])
-    a = _adapter(rec, entity=_entity(params={"require_receipt": "true"}), monkeypatch=monkeypatch)
+    a = _adapter(
+        rec, entity=_entity(params={"require_receipt": "true"}), monkeypatch=monkeypatch
+    )
     with pytest.raises(RuntimeError, match="require_receipt"):
         _run(a)
 
@@ -426,9 +450,19 @@ def test_no_choices_raises(monkeypatch):
 
 # ---------------------------------------------------------------- errors
 def test_http_400_raises_and_records_no_receipt(monkeypatch):
-    rec = _Recorder([
-        _json_response({"error": {"message": "model not found", "type": "invalid_request_error"}}, status=400)
-    ])
+    rec = _Recorder(
+        [
+            _json_response(
+                {
+                    "error": {
+                        "message": "model not found",
+                        "type": "invalid_request_error",
+                    }
+                },
+                status=400,
+            )
+        ]
+    )
     a = _adapter(rec, monkeypatch=monkeypatch)
     with pytest.raises(mod.BadRequestError):
         _run(a)
@@ -436,9 +470,13 @@ def test_http_400_raises_and_records_no_receipt(monkeypatch):
 
 
 def test_http_401_raises(monkeypatch):
-    rec = _Recorder([
-        _json_response({"error": {"message": "invalid api key", "type": "auth"}}, status=401)
-    ])
+    rec = _Recorder(
+        [
+            _json_response(
+                {"error": {"message": "invalid api key", "type": "auth"}}, status=401
+            )
+        ]
+    )
     a = _adapter(rec, monkeypatch=monkeypatch)
     with pytest.raises(mod.AsyncOpenAI and Exception):
         _run(a)
@@ -446,9 +484,13 @@ def test_http_401_raises(monkeypatch):
 
 
 def test_http_429_raises(monkeypatch):
-    rec = _Recorder([
-        _json_response({"error": {"message": "rate limited", "type": "rate_limit"}}, status=429)
-    ])
+    rec = _Recorder(
+        [
+            _json_response(
+                {"error": {"message": "rate limited", "type": "rate_limit"}}, status=429
+            )
+        ]
+    )
     a = _adapter(rec, monkeypatch=monkeypatch)
     with pytest.raises(Exception):
         _run(a)
@@ -484,7 +526,9 @@ def test_extract_receipt_none():
 
 def test_verify_receipt_signature_ok_and_tampered():
     receipt = _signed_receipt()
-    ok = verify_receipt_signature(receipt, expected_sha256=compute_receipt_sha256(receipt))
+    ok = verify_receipt_signature(
+        receipt, expected_sha256=compute_receipt_sha256(receipt)
+    )
     assert ok["valid"] is True and ok["reason"] == "ok"
     assert ok["signature_verified"] and ok["hash_verified"]
     bad = dict(receipt, output_tokens=8)
@@ -498,8 +542,14 @@ def test_verify_receipt_signature_ok_and_tampered():
     assert verify_receipt_signature(no_sig)["reason"] == "missing_signature"
     no_key = {k: v for k, v in receipt.items() if k != "public_key"}
     assert verify_receipt_signature(no_key)["reason"] == "missing_public_key"
-    assert verify_receipt_signature(dict(receipt, signature="zz"))["reason"] == "invalid_signature_encoding"
-    assert verify_receipt_signature(receipt, public_key="not-a-key")["reason"] == "invalid_public_key"
+    assert (
+        verify_receipt_signature(dict(receipt, signature="zz"))["reason"]
+        == "invalid_signature_encoding"
+    )
+    assert (
+        verify_receipt_signature(receipt, public_key="not-a-key")["reason"]
+        == "invalid_public_key"
+    )
 
 
 def test_response_entity_survives_metric_entity():
@@ -512,3 +562,70 @@ def test_response_entity_survives_metric_entity():
     m = MetricIndividualEntity(prompt="p", predicted_result=resp, target="t")
     assert m.predicted_result.idemcore_receipt == receipt
     assert m.predicted_result.context == []
+
+
+# ---------------------------------------------------------------- public vectors
+_FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
+
+
+def _load_vector(name):
+    with open(os.path.join(_FIXTURES, name), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def test_verify_real_public_vector_receipt():
+    vector = _load_vector("idemcore_vectors_r2.json")
+    receipt = vector["receipt"]
+    key = vector["public_jwk"]["x"]
+    result = verify_receipt_signature(receipt, public_key=key)
+    assert result["valid"] is True, result
+    assert result["reason"] == "ok"
+    assert result["signature_verified"] is True
+    assert result["key_id"] == vector["public_jwk"]["kid"]
+
+
+def test_real_public_r2_vector_rejects_tampering_and_bare_signature():
+    vector = _load_vector("idemcore_vectors_r2.json")
+    receipt = dict(vector["receipt"])
+    key = vector["public_jwk"]["x"]
+    tampered = dict(receipt, output_tokens=receipt["output_tokens"] + 1)
+    assert (
+        verify_receipt_signature(tampered, public_key=key)["reason"]
+        == "invalid_signature"
+    )
+
+    # A signature over the bare canonical JSON (without the domain prefix) must fail.
+    priv = Ed25519PrivateKey.generate()
+    unsigned = {k: v for k, v in receipt.items() if k != "signature"}
+    pub = (
+        base64.urlsafe_b64encode(priv.public_key().public_bytes_raw())
+        .decode()
+        .rstrip("=")
+    )
+    bare_sig = priv.sign(mod.canonical_receipt_bytes(unsigned))
+    bare = dict(
+        unsigned, signature=base64.urlsafe_b64encode(bare_sig).decode().rstrip("=")
+    )
+    assert (
+        verify_receipt_signature(bare, public_key=pub)["reason"] == "invalid_signature"
+    )
+    good_sig = priv.sign(mod.receipt_signing_payload(unsigned))
+    good = dict(
+        unsigned, signature=base64.urlsafe_b64encode(good_sig).decode().rstrip("=")
+    )
+    assert verify_receipt_signature(good, public_key=pub)["valid"] is True
+
+
+def test_real_public_r2_vector_receipt_flows_through_response(monkeypatch):
+    vector = _load_vector("idemcore_vectors_r2.json")
+    receipt = vector["receipt"]
+    rec = _Recorder([_json_response(_body(receipt=receipt))])
+    a = _adapter(rec, monkeypatch=monkeypatch)
+    out = _run(a)
+    assert out.idemcore_receipt == receipt
+    result = verify_receipt_signature(
+        out.idemcore_receipt,
+        public_key=vector["public_jwk"]["x"],
+        expected_sha256=out.idemcore_receipt_sha256,
+    )
+    assert result["valid"] is True, result
