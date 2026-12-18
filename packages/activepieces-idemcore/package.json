@@ -1,0 +1,41 @@
+{
+  "name": "@idemcore/piece-idemcore",
+  "version": "0.1.1",
+  "description": "Activepieces piece for Idemcore: AI answers with signed receipts, and free offline receipt checks.",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "license": "MIT",
+  "author": "MATEIAM COMPANY LIMITED <dev@idemcore.net>",
+  "homepage": "https://idemcore.net/integrations",
+  "keywords": [
+    "activepieces",
+    "activepieces-piece",
+    "idemcore",
+    "ai",
+    "receipts",
+    "verification"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "@activepieces/pieces-common": "0.12.5",
+    "@activepieces/pieces-framework": "0.32.0",
+    "tslib": "2.6.2",
+    "@activepieces/shared": "0.95.1",
+    "@idemcore/sdk": "0.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

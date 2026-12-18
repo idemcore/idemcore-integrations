@@ -1,0 +1,29 @@
+{
+  "name": "@idemcore/chrome-extension",
+  "version": "0.1.0",
+  "description": "Manifest V3 extension: check an Idemcore receipt offline in the browser.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.mjs",
+    "zip": "node scripts/build.mjs --zip"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@idemcore/sdk": "0.3.0",
+    "@idemcore/verify-lib": "file:../verify-lib"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "files": [
+    "README.md",
+    "manifest.json",
+    "icons",
+    "src",
+    "scripts"
+  ]
+}

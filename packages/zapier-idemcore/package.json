@@ -1,0 +1,15 @@
+{
+  "name": "zapier-idemcore",
+  "version": "0.1.3",
+  "description": "Idemcore is a verifiable AI chat service that returns a signed receipt for every answer so you can prove what the model said.",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@idemcore/sdk": "0.3.0",
+    "zapier-platform-core": "19.3.0"
+  },
+  "homepage": "https://idemcore.net"
+}

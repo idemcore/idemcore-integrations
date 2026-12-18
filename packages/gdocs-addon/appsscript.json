@@ -1,0 +1,43 @@
+{
+  "timeZone": "Asia/Saigon",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/documents.currentonly",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.locale"
+  ],
+  "urlFetchWhitelist": [
+    "https://api.idemcore.net/"
+  ],
+  "addOns": {
+    "common": {
+      "name": "Idemcore Receipt Stamp",
+      "logoUrl": "https://idemcore.net/icon-512.png",
+      "useLocaleFromApp": true,
+      "layoutProperties": {
+        "primaryColor": "#1a1a1a"
+      },
+      "openLinkUrlPrefixes": [
+        "https://api.idemcore.net/",
+        "https://idemcore.net/",
+        "https://console.idemcore.net/"
+      ],
+      "universalActions": [
+        {
+          "label": "Documentation",
+          "openLink": "https://idemcore.net/docs"
+        },
+        {
+          "label": "Privacy policy",
+          "openLink": "https://idemcore.net/privacy"
+        }
+      ]
+    },
+    "docs": {
+      "homepageTrigger": {
+        "runFunction": "onHomepage"
+      }
+    }
+  }
+}

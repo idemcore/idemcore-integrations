@@ -1,0 +1,119 @@
+{
+ "id": "chatcmpl-98d8f56ca186c57c05ea0e19",
+ "object": "chat.completion",
+ "created": 1795043544,
+ "model": "qwen3.6-35b-a3b-idna",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "The weather in Hanoi right now is light rain with a temperature of 24\u00b0C."
+   },
+   "finish_reason": "stop",
+   "logprobs": null
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 386,
+  "completion_tokens": 19,
+  "total_tokens": 405
+ },
+ "idemcore_receipt": {
+  "receipt_version": "r2",
+  "receipt_id": "rcpt_98d8f56ca186c57c05ea0e19",
+  "issued_at": "2026-11-18T23:12:22.101Z",
+  "tenant_id": "2e98708f-53db-4495-96e4-e44b72c21886",
+  "model_id": "qwen3.6-35b-a3b-idna",
+  "weights_hash": "1cd727e01434b66838baa3f3f7959e5b9131f21af098f9c21bc702828a0624b4",
+  "engine_build": "ec81265f99fc49456e0dc54d39daf9e4c701e8cccdf7b8787776f7d41d4eeed3",
+  "privacy": "hash_only",
+  "prompt_hash": "346baae03757b59bde83a16caf6cf7092ddd6e8030651fe94c86f4bf77c08ffe",
+  "params_hash": "84b1cd4f23798704d05d8036f5ce1a7c080ec245470d31c8f9198d8ce77efa38",
+  "decoding": "greedy",
+  "prompt_tokens": 386,
+  "output_tokens": 19,
+  "output_token_hash": "a01a9707fa5627b9ec2a13c0c4b5a4a12026eb6d68be84c3043713df5b3f10a2",
+  "chain_digest": "f3e4cb3bff25b3cfdcc87ff26836a7d0026be4283f19399e328d371941896362",
+  "log_ref": "idemcore://logs/rcpt_98d8f56ca186c57c05ea0e19",
+  "variant": 0,
+  "chain_check": "735922c1d23b48df",
+  "engine_version": "q38fast-sv1",
+  "output_text_hash": "477fad64a70f3db0378d4330bbe93b660ece86e2681035d5def054e4caf9f58c",
+  "finish_reason": "stop",
+  "key_id": "ed25519:2fab59995ac55e4f",
+  "signature": "l0uPq5s_EWqajNDrOo2_wOnsvGrd0ig9Mfj4djal9aMFV_82i09q8A53cJZT355elJrxDIiFQmOB__sIGK4SDw"
+ },
+ "idemcore_salt": "rJRhQu92xWyTxV0lhGuv68eVb_Kb6_R8YLzHNIQWdZU",
+ "idemcore_salt_warning": "Publishing this salt lets anyone who can guess the prompt confirm the guess (it also covers prompt_hash). Disclose it only for answers whose prompts are not sensitive.",
+ "idemcore": {
+  "receipt": {
+   "receipt_version": "r2",
+   "receipt_id": "rcpt_98d8f56ca186c57c05ea0e19",
+   "issued_at": "2026-11-18T23:12:22.101Z",
+   "tenant_id": "2e98708f-53db-4495-96e4-e44b72c21886",
+   "model_id": "qwen3.6-35b-a3b-idna",
+   "weights_hash": "1cd727e01434b66838baa3f3f7959e5b9131f21af098f9c21bc702828a0624b4",
+   "engine_build": "ec81265f99fc49456e0dc54d39daf9e4c701e8cccdf7b8787776f7d41d4eeed3",
+   "privacy": "hash_only",
+   "prompt_hash": "346baae03757b59bde83a16caf6cf7092ddd6e8030651fe94c86f4bf77c08ffe",
+   "params_hash": "84b1cd4f23798704d05d8036f5ce1a7c080ec245470d31c8f9198d8ce77efa38",
+   "decoding": "greedy",
+   "prompt_tokens": 386,
+   "output_tokens": 19,
+   "output_token_hash": "a01a9707fa5627b9ec2a13c0c4b5a4a12026eb6d68be84c3043713df5b3f10a2",
+   "chain_digest": "f3e4cb3bff25b3cfdcc87ff26836a7d0026be4283f19399e328d371941896362",
+   "log_ref": "idemcore://logs/rcpt_98d8f56ca186c57c05ea0e19",
+   "variant": 0,
+   "chain_check": "735922c1d23b48df",
+   "engine_version": "q38fast-sv1",
+   "output_text_hash": "477fad64a70f3db0378d4330bbe93b660ece86e2681035d5def054e4caf9f58c",
+   "finish_reason": "stop",
+   "key_id": "ed25519:2fab59995ac55e4f",
+   "signature": "l0uPq5s_EWqajNDrOo2_wOnsvGrd0ig9Mfj4djal9aMFV_82i09q8A53cJZT355elJrxDIiFQmOB__sIGK4SDw"
+  },
+  "disclosure": {
+   "salt": "rJRhQu92xWyTxV0lhGuv68eVb_Kb6_R8YLzHNIQWdZU",
+   "output_token_ids": [
+    760,
+    8831,
+    303,
+    462,
+    70232,
+    1245,
+    1381,
+    369,
+    3000,
+    10849,
+    440,
+    264,
+    9039,
+    314,
+    220,
+    17,
+    19,
+    29922,
+    13
+   ],
+   "warning": "Publishing this salt lets anyone who can guess the prompt confirm the guess (it also covers prompt_hash). Disclose it only for answers whose prompts are not sensitive."
+  },
+  "prompt_messages": [
+   {
+    "role": "system",
+    "content": "# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"city\": {\"type\": \"string\"}}, \"required\": [\"city\"]}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT>\n\nIf one of the functions above can provide information you do not have (for example live, current, or account-specific data), call it instead of answering from memory. Never invent such data."
+   },
+   {
+    "role": "user",
+    "content": "What is the weather in Hanoi right now?"
+   },
+   {
+    "role": "assistant",
+    "content": "<think>\n\n</think>\n\n<tool_call>\n<function=get_weather>\n<parameter=city>\nHanoi\n</parameter>\n</function>\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"city\": \"Hanoi\", \"temp_c\": 24, \"condition\": \"light rain\"}\n</tool_response>"
+   }
+  ]
+ }
+}

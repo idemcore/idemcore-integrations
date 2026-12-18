@@ -1,0 +1,7 @@
+{
+  "id": 249768,
+  "key": "App249768",
+  "includeInBuild": [
+    "node_modules/@idemcore/sdk/.*"
+  ]
+}

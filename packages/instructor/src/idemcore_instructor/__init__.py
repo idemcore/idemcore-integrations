@@ -1,0 +1,60 @@
+"""idemcore-instructor: Instructor structured-output client for Idemcore."""
+
+from .client import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    DETERMINISTIC_TEMPERATURE,
+    IDEMCORE_ENV_BASE_URL,
+    IDEMCORE_ENV_KEY,
+    SUPPORTED_MODELS,
+    AsyncIdemcoreInstructorClient,
+    AsyncReceiptCaptureTransport,
+    IdemcoreConfigError,
+    IdemcoreError,
+    IdemcoreInstructorClient,
+    ReceiptCaptureTransport,
+    async_from_idemcore,
+    capture_receipts,
+    check_model,
+    enforce_temperature_body,
+    from_idemcore,
+)
+from .receipts import (
+    ReceiptEntry,
+    ReceiptLedger,
+    ReceiptVerificationResult,
+    canonical_receipt_bytes,
+    compute_receipt_sha256,
+    extract_receipt,
+    verify_receipt,
+)
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "DEFAULT_BASE_URL",
+    "DEFAULT_MODEL",
+    "DETERMINISTIC_TEMPERATURE",
+    "IDEMCORE_ENV_BASE_URL",
+    "IDEMCORE_ENV_KEY",
+    "SUPPORTED_MODELS",
+    "AsyncIdemcoreInstructorClient",
+    "AsyncReceiptCaptureTransport",
+    "IdemcoreConfigError",
+    "IdemcoreError",
+    "IdemcoreInstructorClient",
+    "ReceiptCaptureTransport",
+    "ReceiptEntry",
+    "ReceiptLedger",
+    "ReceiptVerificationResult",
+    "__version__",
+    "async_from_idemcore",
+    "canonical_receipt_bytes",
+    "capture_receipts",
+    "check_model",
+    "compute_receipt_sha256",
+    "enforce_temperature_body",
+    "extract_receipt",
+    "from_idemcore",
+    "verify_receipt",
+]

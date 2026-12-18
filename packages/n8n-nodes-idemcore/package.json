@@ -1,0 +1,31 @@
+{
+  "name": "@idemcore/n8n-nodes-idemcore",
+  "version": "0.1.2",
+  "description": "n8n community node: Idemcore chat with a signed receipt, and offline receipt checks",
+  "license": "Apache-2.0",
+  "main": "nodes/Idemcore/Idemcore.node.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "files": [
+    "credentials",
+    "nodes",
+    "README.md"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "credentials/IdemcoreApi.credentials.js"
+    ],
+    "nodes": [
+      "nodes/Idemcore/Idemcore.node.js"
+    ]
+  },
+  "dependencies": {
+    "@idemcore/sdk": "0.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://idemcore.net/integrations/n8n"
+}

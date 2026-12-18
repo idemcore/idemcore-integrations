@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llama-index-llms-idemcore"
+version = "0.1.4"
+description = "LlamaIndex LLM for Idemcore, with signed verifiable receipts in response metadata."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+authors = [{ name = "Don Wick", email = "don.wick@idemcore.net" }]
+dependencies = [
+  "idemcore>=0.3.1,<0.4",
+  "llama-index-core>=0.12.0",
+]
+
+[project.optional-dependencies]
+verify = ["idemcore-verify>=0.4.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[project.urls]
+Homepage = "https://idemcore.net/integrations/llamaindex"
+Documentation = "https://idemcore.net/integrations/llamaindex"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["src", "."]

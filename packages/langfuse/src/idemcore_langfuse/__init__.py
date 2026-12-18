@@ -1,0 +1,82 @@
+"""idemcore-langfuse: Langfuse observability integration for Idemcore with signed receipts."""
+
+from ._langfuse import (
+    LANGFUSE_AVAILABLE,
+    FallbackLangfuseClient,
+    FallbackObservation,
+)
+from .client import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    DETERMINISTIC_TEMPERATURE,
+    IDEMCORE_ENV_BASE_URL,
+    IDEMCORE_ENV_KEY,
+    SUPPORTED_MODELS,
+    TRACE_NAME,
+    IdemcoreAPIError,
+    IdemcoreConfigError,
+    IdemcoreError,
+    IdemcoreLangfuseClient,
+    IdemcoreReceiptError,
+    LangfuseChatResult,
+)
+from .receipts import (
+    ReceiptEntry,
+    ReceiptLedger,
+    ReceiptVerificationResult,
+    canonical_receipt_bytes,
+    compute_receipt_sha256,
+    extract_receipt,
+    verify_receipt,
+)
+from .recording import (
+    META_RECEIPT_KEY_ID,
+    META_RECEIPT_PRESENT,
+    META_RECEIPT_REASON,
+    META_RECEIPT_SHA256,
+    META_RECEIPT_VERIFIED,
+    RECEIPT_METADATA_KEYS,
+    SCORE_RECEIPT_VERIFIED,
+    receipt_metadata,
+    record_receipt_on_generation,
+    sanitize_metadata,
+)
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "DEFAULT_BASE_URL",
+    "DEFAULT_MODEL",
+    "DETERMINISTIC_TEMPERATURE",
+    "IDEMCORE_ENV_BASE_URL",
+    "IDEMCORE_ENV_KEY",
+    "LANGFUSE_AVAILABLE",
+    "META_RECEIPT_KEY_ID",
+    "META_RECEIPT_PRESENT",
+    "META_RECEIPT_REASON",
+    "META_RECEIPT_SHA256",
+    "META_RECEIPT_VERIFIED",
+    "RECEIPT_METADATA_KEYS",
+    "SCORE_RECEIPT_VERIFIED",
+    "SUPPORTED_MODELS",
+    "TRACE_NAME",
+    "FallbackLangfuseClient",
+    "FallbackObservation",
+    "IdemcoreAPIError",
+    "IdemcoreConfigError",
+    "IdemcoreError",
+    "IdemcoreLangfuseClient",
+    "IdemcoreReceiptError",
+    "LangfuseChatResult",
+    "ReceiptEntry",
+    "ReceiptLedger",
+    "ReceiptVerificationResult",
+    "__version__",
+    "canonical_receipt_bytes",
+    "compute_receipt_sha256",
+    "extract_receipt",
+    "receipt_metadata",
+    "record_receipt_on_generation",
+    "sanitize_metadata",
+    "verify_receipt",
+]

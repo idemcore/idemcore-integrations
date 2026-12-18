@@ -1,0 +1,933 @@
+{
+  "name": "Idemcore",
+  "module": "idemcore",
+  "deployedName": "idemcore-77xrr4",
+  "connectionName": "idemcore-77xrr4",
+  "version": 1,
+  "label": "Idemcore",
+  "description": "Chat with a signed receipt, look up an opt-in public share, or send a receipt to the verify API.",
+  "baseUrl": "https://api.idemcore.net",
+  "base": {
+    "baseUrl": "https://api.idemcore.net",
+    "headers": {
+      "authorization": "Bearer {{connection.apiKey}}"
+    },
+    "response": {
+      "error": {
+        "message": "[{{statusCode}}] {{ifempty(body.error.message, ifempty(body.message, 'Unexpected error'))}}"
+      }
+    },
+    "log": {
+      "sanitize": [
+        "request.headers.authorization"
+      ]
+    }
+  },
+  "connections": [
+    {
+      "name": "idemcore-77xrr4",
+      "label": "Idemcore API key",
+      "type": "apikey",
+      "parameters": [
+        {
+          "name": "apiKey",
+          "type": "password",
+          "label": "API key",
+          "required": true,
+          "help": "Create an API key in the Idemcore console at [https://idemcore.net](https://idemcore.net), then paste it here. The key is sent as a Bearer token."
+        }
+      ],
+      "api": {
+        "url": "https://api.idemcore.net/v1/models",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer {{parameters.apiKey}}",
+          "Accept": "application/json"
+        },
+        "log": {
+          "sanitize": [
+            "request.headers.authorization"
+          ]
+        },
+        "response": {
+          "error": {
+            "message": "[{{statusCode}}] {{ifempty(body.error.message, ifempty(body.message, 'Unexpected error'))}}"
+          }
+        }
+      }
+    }
+  ],
+  "functions": [
+    {
+      "name": "buildMessages",
+      "args": "(prompt, messages)",
+      "description": "Build a chat messages array from a prompt and/or an optional messages array.",
+      "codeFile": "functions/buildMessages.js"
+    },
+    {
+      "name": "unwrapReceipt",
+      "args": "(value)",
+      "description": "Accept a signed receipt object, a JSON string, or a chat/share payload that contains a receipt.",
+      "codeFile": "functions/unwrapReceipt.js"
+    },
+    {
+      "name": "safeApiPath",
+      "args": "(url)",
+      "description": "Require a path that starts with /v1/ on the Idemcore API host.",
+      "codeFile": "functions/safeApiPath.js"
+    },
+    {
+      "name": "wrapMessages",
+      "args": "(messages)",
+      "description": "If messages is a plain prompt, wrap it as a one-item chat array. If it is already a JSON array (or a JSON array string), leave it as an array.",
+      "codeFile": "functions/wrapMessages.js"
+    }
+  ],
+  "rpcs": [
+    {
+      "name": "listModels",
+      "label": "List models",
+      "connection": "idemcore-77xrr4",
+      "api": {
+        "url": "/v1/models",
+        "method": "GET",
+        "response": {
+          "limit": 100,
+          "iterate": "{{body.data}}",
+          "output": {
+            "label": "{{item.id}}",
+            "value": "{{item.id}}"
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "label": "Chat",
+      "modules": [
+        "chat"
+      ]
+    },
+    {
+      "label": "Receipts",
+      "modules": [
+        "verifyReceipt",
+        "getPublicShare"
+      ]
+    },
+    {
+      "label": "Other",
+      "modules": [
+        "makeApiCall"
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "name": "chat",
+      "label": "Create a chat completion",
+      "type": "action",
+      "typeId": 4,
+      "crud": "create",
+      "connection": "idemcore-77xrr4",
+      "description": "Sends a chat request and returns the answer, the signed receipt, and the rest of the API response.",
+      "parameters": [],
+      "expect": [
+        {
+          "name": "prompt",
+          "type": "text",
+          "label": "Prompt",
+          "required": false,
+          "help": "The user message to send. Use this for a single prompt. For a multi-turn conversation, fill in Messages instead; if Messages is set, Prompt is ignored."
+        },
+        {
+          "name": "messages",
+          "type": "array",
+          "label": "Messages",
+          "required": false,
+          "help": "Optional. An advanced messages array. If you fill this in, it is sent as the chat messages and the Prompt field is ignored. Each item needs a role and content.",
+          "spec": [
+            {
+              "name": "role",
+              "type": "select",
+              "label": "Role",
+              "required": true,
+              "options": [
+                {
+                  "label": "User",
+                  "value": "user"
+                },
+                {
+                  "label": "Assistant",
+                  "value": "assistant"
+                },
+                {
+                  "label": "System",
+                  "value": "system"
+                }
+              ]
+            },
+            {
+              "name": "content",
+              "type": "text",
+              "label": "Content",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "model",
+          "type": "select",
+          "label": "Model",
+          "required": true,
+          "options": "rpc://listModels",
+          "help": "Choose a model from the list returned by GET /v1/models for your API key. The selected value is the model id sent in the chat request."
+        },
+        {
+          "name": "max_tokens",
+          "type": "uinteger",
+          "label": "Max tokens",
+          "required": false,
+          "default": 512
+        },
+        {
+          "name": "privacy",
+          "type": "select",
+          "label": "Privacy",
+          "required": false,
+          "default": "hash_only",
+          "help": "Hash only (default) stores the receipt and the hash log, never the prompt or answer text, and returns a disclosure salt so only you can later prove the prompt and output. Full also stores the messages and output so a replay can run without resending them.",
+          "options": [
+            {
+              "label": "Hash only",
+              "value": "hash_only"
+            },
+            {
+              "label": "Full",
+              "value": "full"
+            }
+          ]
+        }
+      ],
+      "communication": {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "timeout": 180000,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "{{parameters.model}}",
+          "max_tokens": "{{parameters.max_tokens}}",
+          "messages": "{{buildMessages(parameters.prompt, parameters.messages)}}",
+          "idemcore": {
+            "privacy": "{{parameters.privacy}}"
+          }
+        },
+        "response": {
+          "output": {
+            "{{...}}": "{{body}}",
+            "text": "{{body.choices[1].message.content}}",
+            "idemcore": {
+              "{{...}}": "{{body.idemcore}}",
+              "receipt": {
+                "{{...}}": "{{body.idemcore.receipt}}",
+                "issued_at": "{{parseDate(body.idemcore.receipt.issued_at; 'YYYY-MM-DDTHH:mm:ss.SSSZ')}}"
+              }
+            }
+          }
+        }
+      },
+      "interface": [
+        {
+          "name": "id",
+          "type": "text",
+          "label": "Completion ID"
+        },
+        {
+          "name": "object",
+          "type": "text",
+          "label": "Object"
+        },
+        {
+          "name": "created",
+          "type": "number",
+          "label": "Created"
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "label": "Model"
+        },
+        {
+          "name": "choices",
+          "type": "array",
+          "label": "Choices",
+          "spec": [
+            {
+              "name": "index",
+              "type": "number",
+              "label": "Index"
+            },
+            {
+              "name": "message",
+              "type": "collection",
+              "label": "Message",
+              "spec": [
+                {
+                  "name": "role",
+                  "type": "text",
+                  "label": "Role"
+                },
+                {
+                  "name": "content",
+                  "type": "text",
+                  "label": "Content"
+                }
+              ]
+            },
+            {
+              "name": "finish_reason",
+              "type": "text",
+              "label": "Finish reason"
+            }
+          ]
+        },
+        {
+          "name": "usage",
+          "type": "collection",
+          "label": "Usage",
+          "spec": [
+            {
+              "name": "prompt_tokens",
+              "type": "uinteger",
+              "label": "Prompt tokens"
+            },
+            {
+              "name": "completion_tokens",
+              "type": "uinteger",
+              "label": "Completion tokens"
+            },
+            {
+              "name": "total_tokens",
+              "type": "uinteger",
+              "label": "Total tokens"
+            }
+          ]
+        },
+        {
+          "name": "idemcore",
+          "type": "collection",
+          "label": "Idemcore",
+          "spec": [
+            {
+              "name": "receipt",
+              "type": "collection",
+              "label": "Signed receipt",
+              "spec": [
+                {
+                  "name": "receipt_version",
+                  "type": "text",
+                  "label": "Receipt version"
+                },
+                {
+                  "name": "receipt_id",
+                  "type": "text",
+                  "label": "Receipt ID"
+                },
+                {
+                  "name": "issued_at",
+                  "type": "date",
+                  "label": "Issued at"
+                },
+                {
+                  "name": "tenant_id",
+                  "type": "text",
+                  "label": "Tenant ID"
+                },
+                {
+                  "name": "model_id",
+                  "type": "text",
+                  "label": "Model ID"
+                },
+                {
+                  "name": "weights_hash",
+                  "type": "text",
+                  "label": "Weights hash"
+                },
+                {
+                  "name": "engine_build",
+                  "type": "text",
+                  "label": "Engine build"
+                },
+                {
+                  "name": "privacy",
+                  "type": "text",
+                  "label": "Privacy"
+                },
+                {
+                  "name": "prompt_hash",
+                  "type": "text",
+                  "label": "Prompt hash"
+                },
+                {
+                  "name": "params_hash",
+                  "type": "text",
+                  "label": "Params hash"
+                },
+                {
+                  "name": "decoding",
+                  "type": "text",
+                  "label": "Decoding"
+                },
+                {
+                  "name": "prompt_tokens",
+                  "type": "uinteger",
+                  "label": "Prompt tokens"
+                },
+                {
+                  "name": "output_tokens",
+                  "type": "uinteger",
+                  "label": "Output tokens"
+                },
+                {
+                  "name": "output_token_hash",
+                  "type": "text",
+                  "label": "Output token hash"
+                },
+                {
+                  "name": "chain_digest",
+                  "type": "text",
+                  "label": "Chain digest"
+                },
+                {
+                  "name": "log_ref",
+                  "type": "text",
+                  "label": "Log ref"
+                },
+                {
+                  "name": "variant",
+                  "type": "number",
+                  "label": "Variant"
+                },
+                {
+                  "name": "chain_check",
+                  "type": "text",
+                  "label": "Chain check"
+                },
+                {
+                  "name": "engine_version",
+                  "type": "text",
+                  "label": "Engine version"
+                },
+                {
+                  "name": "output_text_hash",
+                  "type": "text",
+                  "label": "Output text hash"
+                },
+                {
+                  "name": "finish_reason",
+                  "type": "text",
+                  "label": "Finish reason"
+                },
+                {
+                  "name": "key_id",
+                  "type": "text",
+                  "label": "Key ID"
+                },
+                {
+                  "name": "signature",
+                  "type": "text",
+                  "label": "Signature"
+                }
+              ]
+            },
+            {
+              "name": "disclosure",
+              "type": "collection",
+              "label": "Disclosure",
+              "spec": [
+                {
+                  "name": "salt",
+                  "type": "text",
+                  "label": "Salt"
+                },
+                {
+                  "name": "output_token_ids",
+                  "type": "array",
+                  "label": "Output token IDs",
+                  "spec": {
+                    "type": "number"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "label": "Answer text"
+        }
+      ]
+    },
+    {
+      "name": "verifyReceipt",
+      "label": "Verify a receipt",
+      "type": "action",
+      "typeId": 4,
+      "crud": "read",
+      "connection": "idemcore-77xrr4",
+      "description": "Verifies a signed receipt and returns the verification result from the API.",
+      "parameters": [],
+      "expect": [
+        {
+          "name": "receipt",
+          "type": "any",
+          "label": "Signed receipt",
+          "required": true,
+          "help": "Map the signed receipt from Create a chat completion (idemcore.receipt) or paste the receipt JSON."
+        },
+        {
+          "name": "log_text",
+          "type": "text",
+          "label": "Public token log",
+          "required": false,
+          "help": "Optional. A hash log you hold for this receipt. If you leave this empty, the stored log is used when the receipt belongs to your organization."
+        }
+      ],
+      "communication": {
+        "method": "POST",
+        "url": "/v1/receipts/verify",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "receipt": "{{unwrapReceipt(parameters.receipt)}}",
+          "log_text": "{{parameters.log_text}}"
+        },
+        "response": {
+          "output": "{{body}}"
+        }
+      },
+      "interface": [
+        {
+          "name": "ok",
+          "type": "boolean",
+          "label": "Valid"
+        },
+        {
+          "name": "levels",
+          "type": "collection",
+          "label": "Verification levels",
+          "spec": [
+            {
+              "name": "L1",
+              "type": "collection",
+              "label": "L1",
+              "spec": [
+                {
+                  "name": "level",
+                  "type": "text",
+                  "label": "Level"
+                },
+                {
+                  "name": "ok",
+                  "type": "boolean",
+                  "label": "Valid"
+                },
+                {
+                  "name": "errors",
+                  "type": "array",
+                  "label": "Errors",
+                  "spec": {
+                    "type": "text"
+                  }
+                },
+                {
+                  "name": "log_source",
+                  "type": "text",
+                  "label": "Log source"
+                }
+              ]
+            },
+            {
+              "name": "L2",
+              "type": "collection",
+              "label": "L2",
+              "spec": [
+                {
+                  "name": "level",
+                  "type": "text",
+                  "label": "Level"
+                },
+                {
+                  "name": "ok",
+                  "type": "boolean",
+                  "label": "Valid"
+                },
+                {
+                  "name": "errors",
+                  "type": "array",
+                  "label": "Errors",
+                  "spec": {
+                    "type": "text"
+                  }
+                },
+                {
+                  "name": "log_source",
+                  "type": "text",
+                  "label": "Log source"
+                }
+              ]
+            },
+            {
+              "name": "disclosure",
+              "type": "collection",
+              "label": "Disclosure",
+              "spec": [
+                {
+                  "name": "level",
+                  "type": "text",
+                  "label": "Level"
+                },
+                {
+                  "name": "ok",
+                  "type": "boolean",
+                  "label": "Valid"
+                },
+                {
+                  "name": "errors",
+                  "type": "array",
+                  "label": "Errors",
+                  "spec": {
+                    "type": "text"
+                  }
+                },
+                {
+                  "name": "log_source",
+                  "type": "text",
+                  "label": "Log source"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "getPublicShare",
+      "label": "Get a public share",
+      "type": "action",
+      "typeId": 4,
+      "crud": "read",
+      "connection": null,
+      "description": "Retrieves an opt-in public receipt share, including the signed receipt and the public token log. Prompt and response text appear only when the owner opted in.",
+      "parameters": [],
+      "expect": [
+        {
+          "name": "share_id",
+          "type": "text",
+          "label": "Public share ID",
+          "required": true,
+          "help": "The public share ID, which starts with `rshare_` followed by 32 hexadecimal characters."
+        }
+      ],
+      "communication": {
+        "method": "GET",
+        "url": "/v1/public/receipts/{{parameters.share_id}}",
+        "headers": {
+          "Accept": "application/json"
+        },
+        "response": {
+          "output": {
+            "{{...}}": "{{body}}",
+            "receipt": {
+              "{{...}}": "{{body.receipt}}",
+              "issued_at": "{{parseDate(body.receipt.issued_at; 'YYYY-MM-DDTHH:mm:ss.SSSZ')}}"
+            },
+            "share": {
+              "{{...}}": "{{body.share}}",
+              "expires_at": "{{if(body.share.expires_at; parseDate(body.share.expires_at; 'YYYY-MM-DDTHH:mm:ssZ'); null)}}"
+            }
+          }
+        }
+      },
+      "interface": [
+        {
+          "name": "public",
+          "type": "boolean",
+          "label": "Public"
+        },
+        {
+          "name": "share",
+          "type": "collection",
+          "label": "Share",
+          "spec": [
+            {
+              "name": "include_plaintext",
+              "type": "boolean",
+              "label": "Includes plaintext"
+            },
+            {
+              "name": "expires_at",
+              "type": "date",
+              "label": "Expires at"
+            }
+          ]
+        },
+        {
+          "name": "receipt",
+          "type": "collection",
+          "label": "Signed receipt",
+          "spec": [
+            {
+              "name": "receipt_version",
+              "type": "text",
+              "label": "Receipt version"
+            },
+            {
+              "name": "receipt_id",
+              "type": "text",
+              "label": "Receipt ID"
+            },
+            {
+              "name": "issued_at",
+              "type": "date",
+              "label": "Issued at"
+            },
+            {
+              "name": "tenant_id",
+              "type": "text",
+              "label": "Tenant ID"
+            },
+            {
+              "name": "model_id",
+              "type": "text",
+              "label": "Model ID"
+            },
+            {
+              "name": "weights_hash",
+              "type": "text",
+              "label": "Weights hash"
+            },
+            {
+              "name": "engine_build",
+              "type": "text",
+              "label": "Engine build"
+            },
+            {
+              "name": "privacy",
+              "type": "text",
+              "label": "Privacy"
+            },
+            {
+              "name": "prompt_hash",
+              "type": "text",
+              "label": "Prompt hash"
+            },
+            {
+              "name": "params_hash",
+              "type": "text",
+              "label": "Params hash"
+            },
+            {
+              "name": "decoding",
+              "type": "text",
+              "label": "Decoding"
+            },
+            {
+              "name": "prompt_tokens",
+              "type": "uinteger",
+              "label": "Prompt tokens"
+            },
+            {
+              "name": "output_tokens",
+              "type": "uinteger",
+              "label": "Output tokens"
+            },
+            {
+              "name": "output_token_hash",
+              "type": "text",
+              "label": "Output token hash"
+            },
+            {
+              "name": "chain_digest",
+              "type": "text",
+              "label": "Chain digest"
+            },
+            {
+              "name": "log_ref",
+              "type": "text",
+              "label": "Log ref"
+            },
+            {
+              "name": "variant",
+              "type": "number",
+              "label": "Variant"
+            },
+            {
+              "name": "chain_check",
+              "type": "text",
+              "label": "Chain check"
+            },
+            {
+              "name": "engine_version",
+              "type": "text",
+              "label": "Engine version"
+            },
+            {
+              "name": "output_text_hash",
+              "type": "text",
+              "label": "Output text hash"
+            },
+            {
+              "name": "finish_reason",
+              "type": "text",
+              "label": "Finish reason"
+            },
+            {
+              "name": "key_id",
+              "type": "text",
+              "label": "Key ID"
+            },
+            {
+              "name": "signature",
+              "type": "text",
+              "label": "Signature"
+            }
+          ]
+        },
+        {
+          "name": "log_format",
+          "type": "text",
+          "label": "Log format"
+        },
+        {
+          "name": "log_text",
+          "type": "text",
+          "label": "Public token log"
+        }
+      ]
+    },
+    {
+      "name": "makeApiCall",
+      "label": "Make an API call",
+      "type": "universal",
+      "typeId": 12,
+      "connection": "idemcore-77xrr4",
+      "description": "Performs an arbitrary authorized API call.",
+      "parameters": [],
+      "expect": [
+        {
+          "name": "url",
+          "type": "text",
+          "label": "URL",
+          "required": true,
+          "help": "Enter a path relative to `https://api.idemcore.net`. The path must start with `/v1/`. For example: `/v1/models`"
+        },
+        {
+          "name": "method",
+          "type": "select",
+          "label": "Method",
+          "required": true,
+          "default": "GET",
+          "options": [
+            {
+              "label": "GET",
+              "value": "GET"
+            },
+            {
+              "label": "POST",
+              "value": "POST"
+            }
+          ],
+          "help": "The public Idemcore API uses GET and POST only. There are no PUT, PATCH, or DELETE endpoints."
+        },
+        {
+          "name": "headers",
+          "type": "array",
+          "label": "Headers",
+          "help": "You don't have to add authorization headers; we already did that for you.",
+          "default": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "spec": [
+            {
+              "name": "key",
+              "type": "text",
+              "label": "Key"
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "label": "Value"
+            }
+          ]
+        },
+        {
+          "name": "qs",
+          "type": "array",
+          "label": "Query string",
+          "spec": [
+            {
+              "name": "key",
+              "type": "text",
+              "label": "Key"
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "label": "Value"
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": "any",
+          "label": "Body"
+        }
+      ],
+      "communication": {
+        "url": "{{safeApiPath(parameters.url)}}",
+        "method": "{{parameters.method}}",
+        "qs": {
+          "{{...}}": "{{toCollection(parameters.qs, 'key', 'value')}}"
+        },
+        "headers": {
+          "{{...}}": "{{toCollection(parameters.headers, 'key', 'value')}}"
+        },
+        "body": "{{parameters.body}}",
+        "type": "text",
+        "response": {
+          "output": {
+            "body": "{{body}}",
+            "headers": "{{headers}}",
+            "statusCode": "{{statusCode}}"
+          }
+        }
+      },
+      "interface": [
+        {
+          "name": "body",
+          "type": "any",
+          "label": "Body"
+        },
+        {
+          "name": "headers",
+          "type": "collection",
+          "label": "Headers"
+        },
+        {
+          "name": "statusCode",
+          "type": "number",
+          "label": "Status code"
+        }
+      ]
+    }
+  ]
+}

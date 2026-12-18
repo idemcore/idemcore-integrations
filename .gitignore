@@ -1,0 +1,43 @@
+# Local monorepo ignore rules
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+packages/ai-sdk-provider/dist/
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/
+
+packages/chrome-extension/*.zip
+
+# Apps Script local credentials (never commit)
+.clasprc.json
+.clasp.json
+**/.clasp.json
+!.clasp.json.example
+**/.clasprc.json
+
+# Wrangler local state and secret files (never commit)
+.wrangler/
+**/.wrangler/
+.dev.vars
+**/.dev.vars
+
+# Local routine state (never commit)
+zapier-readiness-state.json
+external-status-state.json

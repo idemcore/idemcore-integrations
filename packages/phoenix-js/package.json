@@ -1,0 +1,78 @@
+{
+  "name": "@idemcore/phoenix",
+  "version": "0.1.0",
+  "description": "Arize Phoenix / OpenInference tracing and evaluation integration for Idemcore hosted models with signed receipt verification.",
+  "license": "Apache-2.0",
+  "author": "Idemcore <dev@idemcore.net>",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "npm run typecheck && tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "@arizeai/openinference-semantic-conventions": ">=1.0.0 || >=2.0.0",
+    "@opentelemetry/api": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "@arizeai/openinference-semantic-conventions": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@arizeai/openinference-semantic-conventions": "^2.18.1",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-trace-base": "^2.12.2",
+    "@types/node": "^22.20.8",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://idemcore.net",
+  "keywords": [
+    "arize-phoenix",
+    "phoenix",
+    "openinference",
+    "observability",
+    "tracing",
+    "evals",
+    "idemcore",
+    "llm",
+    "receipts",
+    "verifiable-ai"
+  ],
+  "bugs": {
+    "email": "dev@idemcore.net",
+    "url": "https://idemcore.net/contact"
+  }
+}

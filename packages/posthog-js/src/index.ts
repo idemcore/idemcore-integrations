@@ -1,0 +1,85 @@
+export {
+  IdemcorePostHogClient,
+  createIdemcorePostHogClient,
+  IdemcoreError,
+  IdemcoreConfigError,
+  IdemcoreAPIError,
+  IdemcoreReceiptError,
+  DEFAULT_BASE_URL,
+  DEFAULT_POSTHOG_HOST,
+  DEFAULT_MODEL,
+  DEFAULT_MAX_RETRIES,
+  REQUIRED_TEMPERATURE,
+  IDEMCORE_MODELS,
+} from "./client.js";
+export type {
+  ChatMessage,
+  ChatMessages,
+  ChatOptions,
+  FetchLike,
+  PostHogChatResult,
+  IdemcoreModel,
+  IdemcorePostHogClientOptions,
+} from "./client.js";
+export {
+  recordReceiptInPostHog,
+  buildAiGenerationEvent,
+  receiptMetadata,
+  sanitizeMetadata,
+  receiptSecrets,
+  payloadReceipt,
+  redactedReceipt,
+  canonicalPayloadPath,
+  REDACTED,
+  DEFAULT_DISTINCT_ID,
+  KEY_RECEIPT_PRESENT,
+  KEY_RECEIPT_SHA256,
+  KEY_RECEIPT_VERIFIED,
+  KEY_RECEIPT_KEY_ID,
+  KEY_RECEIPT_REASON,
+  SCORE_RECEIPT_VERIFIED,
+  RECEIPT_METADATA_KEYS,
+  AI_TRACE_ID,
+  AI_SPAN_ID,
+  AI_PARENT_ID,
+  AI_MODEL,
+  AI_PROVIDER,
+  AI_INPUT,
+  AI_OUTPUT_CHOICES,
+  AI_HTTP_STATUS,
+  AI_PROVIDER_VALUE,
+  AI_PROPERTY_KEYS,
+  PAYLOAD_DIR,
+  PAYLOAD_CONTENT_TYPE,
+} from "./recording.js";
+export type { RecordReceiptOptions, BuildEventOptions, PostHogRecordResult, SanitizeOptions } from "./recording.js";
+export {
+  FallbackPostHogRecorder,
+  PostHogCaptureClient,
+  emitEvent,
+  classifyTarget,
+  sanitizeEvent,
+  newId,
+  plain,
+  AI_GENERATION_EVENT,
+} from "./posthog.js";
+export type { PostHogCaptureClientOptions, PostHogEvent, PostHogTargetKind } from "./posthog.js";
+export {
+  ReceiptLedger,
+  readReceiptLog,
+  verifyReceipt,
+  canonicalReceiptBytes,
+  computeReceiptSha256,
+  extractReceipt,
+} from "./receipts.js";
+export type {
+  IdemcoreReceipt,
+  IdemcoreReceiptMetadata,
+  ReceiptEntry,
+  ReceiptLedgerOptions,
+  ReceiptLogLine,
+  ReceiptVerificationResult,
+  VerifyReceiptOptions,
+} from "./receipts.js";
+
+export { createIdemcorePostHogClient as default } from "./client.js";

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Idemcore Receipt Check</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 13px/1.45 system-ui, sans-serif; margin: 0; width: 360px; }
+    main { padding: 12px 14px 16px; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    p.hint { margin: 0 0 10px; color: #555; }
+    label { display: block; font-weight: 600; margin: 8px 0 4px; }
+    textarea, input[type="text"] { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; }
+    textarea { min-height: 110px; resize: vertical; }
+    button { margin-top: 10px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    #result { margin-top: 12px; padding: 8px 10px; border-radius: 6px; }
+    #result.ok { background: #e8f6ee; }
+    #result.bad { background: #fdecea; }
+    #result .status { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    #result dl { margin: 0; }
+    #result dt { font-weight: 600; float: left; clear: left; width: 90px; }
+    #result dd { margin: 0 0 2px 90px; }
+    #result .errors { margin: 8px 0 0; white-space: pre-wrap; }
+    .advanced { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Check an Idemcore receipt</h1>
+    <p class="hint">Checks run in this browser with the public SDK. No API key is sent. Public share links (rshare_…) can be fetched without a key once that endpoint is deployed; private /v1/receipts/{id} links still need a key on the server — paste the JSON if a fetch fails.</p>
+    <label for="source">Receipt JSON or link</label>
+    <textarea id="source" placeholder='{"receipt_version":"r2", "receipt_id":"rcpt_...", ...}&#10;or https://api.idemcore.net/v1/public/receipts/rshare_...'></textarea>
+    <details class="advanced">
+      <summary>Trusted keys (optional)</summary>
+      <p class="hint">Leave empty to use the production public keys bundled in the SDK. Paste a JWK or JWKS for a test or on-prem signing key.</p>
+      <textarea id="keys" placeholder='{"kty":"OKP","crv":"Ed25519","x":"...","kid":"ed25519:..."}'></textarea>
+    </details>
+    <div class="row">
+      <button id="check" type="button">Check receipt</button>
+    </div>
+    <div id="result" hidden></div>
+  </main>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+export {
+  IdemcoreHeliconeClient,
+  createIdemcoreHeliconeClient,
+  IdemcoreError,
+  IdemcoreConfigError,
+  IdemcoreAPIError,
+  IdemcoreReceiptError,
+  DEFAULT_BASE_URL,
+  DEFAULT_HELICONE_PROXY_URL,
+  DEFAULT_MODEL,
+  DEFAULT_MAX_RETRIES,
+  REQUIRED_TEMPERATURE,
+  IDEMCORE_MODELS,
+  MODE_DIRECT,
+  MODE_PROXY,
+  HELICONE_MODES,
+  HEADER_HELICONE_AUTH,
+  HEADER_HELICONE_TARGET_URL,
+  HEADER_HELICONE_USER_ID,
+  HEADER_HELICONE_SESSION_ID,
+  HEADER_HELICONE_ID,
+} from "./client.js";
+export type {
+  ChatMessage,
+  ChatMessages,
+  ChatOptions,
+  FetchLike,
+  HeliconeChatResult,
+  HeliconeMode,
+  IdemcoreModel,
+  IdemcoreHeliconeClientOptions,
+} from "./client.js";
+export {
+  recordReceiptInHelicone,
+  receiptMetadata,
+  sanitizeMetadata,
+  receiptSecrets,
+  payloadReceipt,
+  redactedReceipt,
+  canonicalPayloadPath,
+  classifyTarget,
+  propertyHeaderName,
+  propertyHeaderValue,
+  propertyHeaders,
+  REDACTED,
+  KEY_RECEIPT_PRESENT,
+  KEY_RECEIPT_SHA256,
+  KEY_RECEIPT_VERIFIED,
+  KEY_RECEIPT_KEY_ID,
+  KEY_RECEIPT_REASON,
+  SCORE_RECEIPT_VERIFIED,
+  RECEIPT_METADATA_KEYS,
+  PROPERTY_PREFIX,
+  PAYLOAD_DIR,
+  PAYLOAD_CONTENT_TYPE,
+} from "./recording.js";
+export type {
+  RecordReceiptOptions,
+  HeliconeRecordResult,
+  HeliconeTargetKind,
+  SanitizeOptions,
+} from "./recording.js";
+export {
+  FallbackHeliconeLogger,
+  HeliconeLogClient,
+  DEFAULT_HELICONE_LOG_URL,
+  plain,
+  safeCall,
+  isCallable,
+} from "./helicone.js";
+export type { HeliconeLogClientOptions, HeliconeLogEntry } from "./helicone.js";
+export {
+  ReceiptLedger,
+  readReceiptLog,
+  verifyReceipt,
+  canonicalReceiptBytes,
+  computeReceiptSha256,
+  extractReceipt,
+} from "./receipts.js";
+export type {
+  IdemcoreReceipt,
+  IdemcoreReceiptMetadata,
+  ReceiptEntry,
+  ReceiptLedgerOptions,
+  ReceiptLogLine,
+  ReceiptVerificationResult,
+  VerifyReceiptOptions,
+} from "./receipts.js";
+
+export { createIdemcoreHeliconeClient as default } from "./client.js";

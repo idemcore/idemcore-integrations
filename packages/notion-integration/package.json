@@ -1,0 +1,9 @@
+{
+  "name": "notion-integration-idemcore",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

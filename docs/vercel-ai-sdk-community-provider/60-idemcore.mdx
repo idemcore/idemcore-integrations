@@ -1,0 +1,195 @@
+---
+title: Idemcore
+description: Idemcore provider for AI SDK 7
+---
+
+# Idemcore
+
+[Idemcore](https://idemcore.net) is an OpenAI-compatible chat API that returns a signed, independently verifiable, bit-exact receipt with every answer. The [`@idemcore/ai-sdk-provider`](https://www.npmjs.com/package/@idemcore/ai-sdk-provider) package implements the Language Model Specification V4 used by AI SDK 7, and exposes that receipt on `providerMetadata.idemcore`.
+
+The provider supports:
+
+- **Text generation** with `generateText` and `streamText`
+- **Function tool calling** in both generate and stream calls, including multi-step `generateText`
+- **Signed receipts** on every step, plus a local `verifyReceipt` helper
+
+It does not offer embeddings, image models, speech models, or structured JSON output (`responseFormat` is ignored). Chat inputs are text only.
+
+Learn more in the [Idemcore AI SDK install guide](https://idemcore.net/integrations/ai-sdk).
+
+## Setup
+
+The Idemcore provider is available as `@idemcore/ai-sdk-provider` (v0.1.4+). It requires the `ai` package v7.
+
+<InstallPackages packages="ai @idemcore/ai-sdk-provider" />
+
+Set your Idemcore API key as an environment variable:
+
+```bash
+export IDEMCORE_API_KEY=ick_...
+```
+
+## Provider Instance
+
+Import the default `idemcore` instance, which reads `IDEMCORE_API_KEY`, or create one with `createIdemcore`:
+
+```ts
+import { createIdemcore, idemcore } from '@idemcore/ai-sdk-provider';
+
+const model = idemcore('qwen3.6-35b-a3b-idna');
+
+const custom = createIdemcore({
+  apiKey: process.env.IDEMCORE_API_KEY,
+});
+```
+
+You can use the following optional settings to customize the provider instance:
+
+- **apiKey** _string_
+
+  API key sent with each request. Defaults to the `IDEMCORE_API_KEY` environment variable.
+
+- **baseURL** _string_
+
+  API base URL. Defaults to `IDEMCORE_BASE_URL` or `https://api.idemcore.net`. A trailing `/v1` is accepted.
+
+- **headers** _Record&lt;string, string&gt;_
+
+  Extra headers sent on every request.
+
+- **fetch** _(input: RequestInfo, init?: RequestInit) => Promise&lt;Response&gt;_
+
+  Custom [fetch](https://developer.mozilla.org/en-US/docs/Web/API/fetch) implementation, for proxies or tests.
+
+- **timeout** _number_
+
+  Per-request timeout in milliseconds. Defaults to `120000`.
+
+- **privacy** _'hash_only' | 'full'_
+
+  Default receipt privacy for models created by this instance. You can also set this per call with `providerOptions.idemcore.privacy`.
+
+## Language Models
+
+Pass a hosted Idemcore chat model id to the provider function or to `idemcore.chat()`:
+
+```ts
+const model = idemcore('qwen3.6-35b-a3b-idna');
+// or
+const model = idemcore.chat('qwen3.8-27b-idna');
+```
+
+Current hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3.8-27b-idna`, `qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`. See the [install guide](https://idemcore.net/integrations/ai-sdk) for the models available to your account. `gpt-oss-120b` scales to zero when idle, so the first request after a quiet period can take about 36–90 seconds; pass `createIdemcore({ timeout: 180000 })` (or higher) for that model. The package default remains 120000 ms.
+
+## Examples
+
+### `generateText`
+
+```ts
+import { generateText } from 'ai';
+import { idemcore } from '@idemcore/ai-sdk-provider';
+
+const { text, providerMetadata } = await generateText({
+  model: idemcore('qwen3.6-35b-a3b-idna'),
+  prompt: 'Name the three primary colours.',
+  maxOutputTokens: 64,
+});
+
+console.log(text);
+console.log(providerMetadata?.idemcore?.receiptId); // rcpt_...
+console.log(providerMetadata?.idemcore?.receipt); // signed receipt
+```
+
+### `streamText`
+
+Streaming yields text deltas. The receipt arrives on the final `finish` part, on `providerMetadata.idemcore`, once the answer is complete.
+
+```ts
+import { streamText } from 'ai';
+import { idemcore } from '@idemcore/ai-sdk-provider';
+
+const result = streamText({
+  model: idemcore('qwen3.8-27b-idna'),
+  prompt: 'Write a short haiku about verifiable answers.',
+  maxOutputTokens: 64,
+});
+
+for await (const chunk of result.textStream) {
+  process.stdout.write(chunk);
+}
+
+const metadata = (await result.providerMetadata)?.idemcore;
+console.log(metadata?.receiptId);
+```
+
+### Tool Calling
+
+Function tools and `toolChoice` (`auto`, `none`, `required`, or a named tool) are sent in the OpenAI format. Tool calls come back as `tool-call` content (streamed as `tool-input-*` parts). Every step, including a tool call, still carries a signed receipt.
+
+```ts
+import { generateText, jsonSchema, stepCountIs, tool } from 'ai';
+import { idemcore, verifyReceipt } from '@idemcore/ai-sdk-provider';
+
+const result = await generateText({
+  model: idemcore('qwen3.6-35b-a3b-idna'),
+  prompt: 'What is the weather in Hanoi right now?',
+  tools: {
+    get_weather: tool({
+      description: 'Get the current weather for a city.',
+      inputSchema: jsonSchema<{ city: string }>({
+        type: 'object',
+        properties: { city: { type: 'string' } },
+        required: ['city'],
+      }),
+      execute: async ({ city }) => ({
+        city,
+        temp_c: 24,
+        condition: 'light rain',
+      }),
+    }),
+  },
+  stopWhen: stepCountIs(3),
+  maxOutputTokens: 128,
+});
+
+console.log(result.text);
+
+const meta = result.providerMetadata?.idemcore;
+const check = await verifyReceipt(meta.receipt, {
+  messages: meta.promptMessages,
+  salt: meta.salt,
+  outputTokenIds: meta.outputTokenIds,
+});
+console.log(check.ok); // true
+```
+
+In `auto` mode a model may answer a live-data question itself instead of calling your tool. Use `toolChoice: 'required'` (or name the tool) when a call must happen. Only function tools are sent; provider-defined tools produce an `unsupported` warning.
+
+When tools are present, `providerMetadata.idemcore` also includes `promptMessages` and `outputTokenIds` so you can re-check the receipt offline with `verifyReceipt`.
+
+### Receipt Privacy
+
+```ts
+import { generateText } from 'ai';
+import { idemcore } from '@idemcore/ai-sdk-provider';
+
+const { providerMetadata } = await generateText({
+  model: idemcore('qwen3.6-35b-a3b-idna'),
+  prompt: 'Hello',
+  providerOptions: { idemcore: { privacy: 'hash_only' } },
+});
+```
+
+## Limits
+
+Idemcore decoding is greedy: **temperature is fixed at 0**. A non-zero temperature throws before a request is made. Other sampling settings (`topP`, `topK`, penalties, `seed`, `stopSequences`) produce `unsupported` warnings and are ignored.
+
+`maxOutputTokens` is forwarded as `maxTokens` and must be a whole number from 1 to 2048. Billing is measured server-side in tokens (`gpt-oss-120b` is $0.75 / $3.00 per 1M input / output; other hosted models are $0.40 / $0.80). For `gpt-oss-120b`, use a timeout of at least 180000 ms because a cold start can take about 36–90 seconds.
+
+Embeddings, image, and speech methods throw `NoSuchModelError`.
+
+## Additional Resources
+
+- [npm package](https://www.npmjs.com/package/@idemcore/ai-sdk-provider)
+- [Idemcore AI SDK install guide](https://idemcore.net/integrations/ai-sdk)
+- [Idemcore](https://idemcore.net)

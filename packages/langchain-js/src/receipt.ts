@@ -1,0 +1,381 @@
+/**
+ * Receipt ledger and offline Ed25519 + canonical SHA-256 verification for Idemcore receipts.
+ * Uses Node's built-in `node:crypto` with zero native dependencies.
+ */
+import {
+  createHash,
+  createPublicKey,
+  timingSafeEqual,
+  verify as cryptoVerify,
+  type KeyObject,
+} from "node:crypto";
+
+export type IdemcoreReceipt = Record<string, unknown>;
+
+/** Receipt metadata attached to `AIMessage.response_metadata.idemcore_receipt`. */
+export interface IdemcoreReceiptMetadata {
+  receipt: IdemcoreReceipt;
+  receiptSha256: string | null;
+}
+
+/** A single signed receipt recorded by {@link ReceiptLedger}. */
+export interface ReceiptEntry {
+  receipt: IdemcoreReceipt;
+  receiptSha256: string | null;
+  responseId: string | null;
+  model: string | null;
+  recordedAt: string;
+}
+
+/** Outcome of offline Ed25519 and SHA-256 receipt verification. */
+export interface ReceiptVerificationResult {
+  valid: boolean;
+  reason: string;
+  receiptSha256: string | null;
+  keyId: string | null;
+  signatureVerified: boolean;
+  hashVerified: boolean;
+}
+
+export interface VerifyReceiptOptions {
+  /** Ed25519 public key (raw 32 bytes, hex, base64/base64url, or PEM). Defaults to `receipt.public_key`. */
+  publicKey?: string | Uint8Array | KeyObject;
+  /** Expected lowercase hex SHA-256 digest of the canonical receipt payload. */
+  expectedSha256?: string;
+  /** Detached signature; defaults to `receipt.signature` or `receipt.sig`. */
+  signature?: string | Uint8Array;
+}
+
+const SIGNATURE_FIELDS = new Set(["signature", "sig"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function clone<T>(value: T): T {
+  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+/**
+ * In-memory ledger of Idemcore receipts collected across model calls.
+ * Safe to share across concurrent async calls on a single Node.js process.
+ */
+export class ReceiptLedger {
+  private readonly entries: ReceiptEntry[] = [];
+
+  /** Append a receipt snapshot to the ledger and return the stored entry. */
+  record(
+    receipt: IdemcoreReceipt,
+    meta: { receiptSha256?: string | null; responseId?: string | null; model?: string | null } = {},
+  ): ReceiptEntry {
+    const snapshot = clone(receipt);
+    const entry: ReceiptEntry = {
+      receipt: snapshot,
+      receiptSha256: meta.receiptSha256 ?? computeReceiptSha256(snapshot),
+      responseId: meta.responseId ?? null,
+      model: meta.model ?? null,
+      recordedAt: new Date().toISOString(),
+    };
+    this.entries.push(entry);
+    return clone(entry);
+  }
+
+  /** Copy of the most recently recorded receipt, if any. */
+  get lastReceipt(): IdemcoreReceipt | null {
+    const last = this.entries[this.entries.length - 1];
+    return last ? clone(last.receipt) : null;
+  }
+
+  /** Copy of the most recently recorded entry, if any. */
+  get lastReceiptEntry(): ReceiptEntry | null {
+    const last = this.entries[this.entries.length - 1];
+    return last ? clone(last) : null;
+  }
+
+  /** Copies of all recorded receipts in chronological order. */
+  get receipts(): IdemcoreReceipt[] {
+    return this.entries.map((e) => clone(e.receipt));
+  }
+
+  /** Copies of all recorded entries in chronological order. */
+  get receiptEntries(): ReceiptEntry[] {
+    return this.entries.map((e) => clone(e));
+  }
+
+  /** Number of recorded receipts. */
+  get size(): number {
+    return this.entries.length;
+  }
+
+  /** Remove all recorded receipts. */
+  clearReceipts(): void {
+    this.entries.length = 0;
+  }
+}
+
+function canonicalStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    if (typeof value === "number" && !Number.isFinite(value)) {
+      throw new TypeError("Non-finite numbers cannot be canonicalized.");
+    }
+    const out = JSON.stringify(value);
+    return out === undefined ? "null" : out;
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((v) => canonicalStringify(v)).join(",") + "]";
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalStringify(obj[k])).join(",") + "}";
+}
+
+/** Serialize receipt payload fields (excluding the signature) to canonical JSON bytes. */
+export function canonicalReceiptBytes(receipt: IdemcoreReceipt): Uint8Array {
+  const payload: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(receipt)) {
+    if (!SIGNATURE_FIELDS.has(k)) payload[k] = v;
+  }
+  return new TextEncoder().encode(canonicalStringify(payload));
+}
+
+/** Lowercase hex SHA-256 digest of the canonical receipt payload. */
+export function computeReceiptSha256(receipt: IdemcoreReceipt): string {
+  return createHash("sha256").update(canonicalReceiptBytes(receipt)).digest("hex");
+}
+
+function decodeHeaderReceipt(raw: string): IdemcoreReceipt | null {
+  const text = raw.trim();
+  if (!text) return null;
+  if (text.startsWith("{")) {
+    try {
+      const obj = JSON.parse(text) as unknown;
+      return isRecord(obj) ? obj : null;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const obj = JSON.parse(Buffer.from(text, "base64url").toString("utf8")) as unknown;
+    return isRecord(obj) ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+function lowerHeaders(headers?: Headers | Record<string, string> | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!headers) return out;
+  if (typeof (headers as Headers).forEach === "function") {
+    (headers as Headers).forEach((v, k) => {
+      out[k.toLowerCase()] = v;
+    });
+  } else {
+    for (const [k, v] of Object.entries(headers as Record<string, string>)) {
+      out[k.toLowerCase()] = String(v);
+    }
+  }
+  return out;
+}
+
+/** Extract an Idemcore receipt and its SHA-256 digest from a response body and/or headers. */
+export function extractReceipt(
+  payload: unknown,
+  headers?: Headers | Record<string, string> | null,
+): { receipt: IdemcoreReceipt | null; receiptSha256: string | null } {
+  let receipt: IdemcoreReceipt | null = null;
+  let digest: string | null = null;
+
+  if (isRecord(payload)) {
+    for (const key of ["idemcore_receipt", "receipt"]) {
+      if (isRecord(payload[key])) {
+        receipt = { ...(payload[key] as IdemcoreReceipt) };
+        break;
+      }
+    }
+    if (receipt === null && isRecord(payload.idemcore) && isRecord(payload.idemcore.receipt)) {
+      receipt = { ...(payload.idemcore.receipt as IdemcoreReceipt) };
+    }
+    for (const key of ["receipt_sha256", "idemcore_receipt_sha256"]) {
+      const v = payload[key];
+      if (typeof v === "string" && v.trim()) {
+        digest = v.trim().toLowerCase();
+        break;
+      }
+    }
+    if (digest === null && isRecord(payload.idemcore)) {
+      const v = payload.idemcore.receipt_sha256;
+      if (typeof v === "string" && v.trim()) digest = v.trim().toLowerCase();
+    }
+  }
+
+  const h = lowerHeaders(headers);
+  if (receipt === null && h["x-idemcore-receipt"]) {
+    receipt = decodeHeaderReceipt(h["x-idemcore-receipt"]);
+  }
+  if (digest === null && h["x-idemcore-receipt-sha256"]?.trim()) {
+    digest = h["x-idemcore-receipt-sha256"].trim().toLowerCase();
+  }
+
+  if (receipt !== null && digest === null) {
+    for (const key of ["receipt_sha256", "sha256"]) {
+      const v = receipt[key];
+      if (typeof v === "string" && v.trim()) {
+        digest = v.trim().toLowerCase();
+        break;
+      }
+    }
+    if (digest === null) digest = computeReceiptSha256(receipt);
+  }
+
+  return { receipt, receiptSha256: receipt !== null ? digest : null };
+}
+
+function decodeBytes(value: string | Uint8Array, expectedLen: number): Buffer {
+  if (value instanceof Uint8Array) {
+    if (value.length === expectedLen) return Buffer.from(value);
+    throw new Error("bad length");
+  }
+  const text = value.trim();
+  if (!text) throw new Error("empty");
+  if (text.length === expectedLen * 2 && /^[0-9a-fA-F]+$/.test(text)) {
+    return Buffer.from(text, "hex");
+  }
+  for (const enc of ["base64url", "base64"] as const) {
+    const raw = Buffer.from(text, enc);
+    if (raw.length === expectedLen) return raw;
+  }
+  throw new Error("undecodable");
+}
+
+const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+
+function loadPublicKey(key: string | Uint8Array | KeyObject): KeyObject {
+  if (typeof key === "object" && key !== null && !ArrayBuffer.isView(key) && (key as KeyObject).type === "public") {
+    const k = key as KeyObject;
+    if (k.asymmetricKeyType !== "ed25519") throw new Error("not ed25519");
+    return k;
+  }
+  const text = typeof key === "string" ? key : Buffer.from(key as Uint8Array).toString("utf8");
+  if (text.includes("BEGIN PUBLIC KEY")) {
+    const k = createPublicKey(text);
+    if (k.asymmetricKeyType !== "ed25519") throw new Error("not ed25519");
+    return k;
+  }
+  const raw =
+    typeof key === "string" ? decodeBytes(key, 32) : (key as Uint8Array).length === 32 ? Buffer.from(key as Uint8Array) : null;
+  if (!raw) throw new Error("bad key");
+  return createPublicKey({
+    key: Buffer.concat([ED25519_SPKI_PREFIX, raw]),
+    format: "der",
+    type: "spki",
+  });
+}
+
+function unwrapReceipt(input: unknown): IdemcoreReceipt | null {
+  if (!isRecord(input)) return null;
+  if (isRecord(input.idemcore_receipt) && isRecord(input.idemcore_receipt.receipt)) {
+    return input.idemcore_receipt.receipt;
+  }
+  if (isRecord(input.response_metadata)) {
+    return unwrapReceipt(input.response_metadata);
+  }
+  if ("receipt" in input && !("receipt_id" in input) && !("signature" in input) && !("sig" in input)) {
+    return isRecord(input.receipt) ? input.receipt : null;
+  }
+  return input;
+}
+
+function fail(
+  reason: string,
+  receiptSha256: string | null,
+  keyId: string | null,
+  hashVerified = false,
+): ReceiptVerificationResult {
+  return { valid: false, reason, receiptSha256, keyId, signatureVerified: false, hashVerified };
+}
+
+/**
+ * Verify an Idemcore receipt offline: canonical SHA-256 (optionally compared with an expected
+ * digest) and the Ed25519 signature over the canonical payload bytes.
+ *
+ * Accepts a raw receipt, an {@link IdemcoreReceiptMetadata} object, a `response_metadata`
+ * object, or an `AIMessage` carrying `response_metadata.idemcore_receipt`.
+ */
+export function verifyReceipt(input: unknown, options: VerifyReceiptOptions = {}): ReceiptVerificationResult {
+  const receipt = unwrapReceipt(input);
+  if (!receipt || Object.keys(receipt).length === 0) {
+    return fail("missing_receipt", null, null);
+  }
+
+  let expected = options.expectedSha256;
+  if (expected === undefined) {
+    const meta = isRecord(input)
+      ? isRecord(input.idemcore_receipt)
+        ? input.idemcore_receipt
+        : isRecord(input.response_metadata) && isRecord(input.response_metadata.idemcore_receipt)
+          ? input.response_metadata.idemcore_receipt
+          : null
+      : null;
+    if (meta && typeof meta.receiptSha256 === "string") expected = meta.receiptSha256;
+  }
+
+  const keyIdVal = receipt.key_id ?? receipt.kid;
+  const keyId = keyIdVal !== undefined && keyIdVal !== null ? String(keyIdVal) : null;
+
+  let canonical: Uint8Array;
+  try {
+    canonical = canonicalReceiptBytes(receipt);
+  } catch {
+    return fail("invalid_receipt", null, keyId);
+  }
+  const computed = createHash("sha256").update(canonical).digest("hex");
+
+  if (expected !== undefined) {
+    const a = Buffer.from(computed, "utf8");
+    const b = Buffer.from(expected.trim().toLowerCase(), "utf8");
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return fail("sha256_mismatch", computed, keyId);
+    }
+  }
+
+  const rawSig = options.signature ?? receipt.signature ?? receipt.sig;
+  if (rawSig === undefined || rawSig === null || (typeof rawSig === "string" && !rawSig.trim())) {
+    return fail("missing_signature", computed, keyId, true);
+  }
+  let sig: Buffer;
+  try {
+    sig = decodeBytes(rawSig as string | Uint8Array, 64);
+  } catch {
+    return fail("invalid_signature_encoding", computed, keyId, true);
+  }
+
+  const rawKey = options.publicKey ?? receipt.public_key;
+  if (rawKey === undefined || rawKey === null) {
+    return fail("missing_public_key", computed, keyId, true);
+  }
+  let pub: KeyObject;
+  try {
+    pub = loadPublicKey(rawKey as string | Uint8Array | KeyObject);
+  } catch {
+    return fail("invalid_public_key", computed, keyId, true);
+  }
+
+  let ok = false;
+  try {
+    ok = cryptoVerify(null, canonical, pub, sig);
+  } catch {
+    ok = false;
+  }
+  if (!ok) return fail("invalid_signature", computed, keyId, true);
+
+  return {
+    valid: true,
+    reason: "ok",
+    receiptSha256: computed,
+    keyId,
+    signatureVerified: true,
+    hashVerified: true,
+  };
+}

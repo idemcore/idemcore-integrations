@@ -1,0 +1,33 @@
+/**
+ * Front-end styles for the Idemcore receipt badge.
+ *
+ * @package Idemcore_Receipt_Stamp
+ * @license GPL-2.0-or-later
+ */
+
+.idemcore-receipt-badge {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin: 1.25rem 0;
+	padding: 0.9rem 1.1rem;
+	border: 1px solid #d4d4d4;
+	border-radius: 8px;
+	background: #fafafa;
+	font-size: 0.95em;
+	line-height: 1.45;
+}
+
+.idemcore-receipt-badge strong {
+	font-size: 1em;
+}
+
+.idemcore-receipt-badge .idemcore-receipt-id,
+.idemcore-receipt-badge .idemcore-receipt-model,
+.idemcore-receipt-badge .idemcore-receipt-issued {
+	color: #333;
+}
+
+.idemcore-receipt-badge .idemcore-receipt-verify {
+	margin-top: 0.35rem;
+}

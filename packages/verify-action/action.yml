@@ -1,0 +1,58 @@
+name: Idemcore verify
+description: >
+  Offline checks of Idemcore receipts, public token logs, and audit exports
+  found in the repository. Uses only the open verifier / SDK verifyReceipt.
+  Never runs a model and never needs an API key.
+author: Don Wick
+
+inputs:
+  path:
+    description: >
+      Glob (relative to the workspace) of files to check. Comma-separated
+      globs are allowed. Default: JSON, JSONL, NDJSON, and token-log files.
+    required: false
+    default: "**/*.{json,jsonl,ndjson,log}"
+  keys:
+    description: >
+      Optional path to a JWK, JWK array, or JWKS file of trusted signing
+      keys. When omitted, the production public keys bundled in the SDK
+      are used.
+    required: false
+    default: ""
+  fail_on_error:
+    description: Fail the step when any check fails (default true).
+    required: false
+    default: "true"
+  require_files:
+    description: Fail when the glob matches no checkable files (default true).
+    required: false
+    default: "true"
+
+outputs:
+  passed:
+    description: Number of checks that passed.
+    value: ${{ steps.verify.outputs.passed }}
+  failed:
+    description: Number of checks that failed.
+    value: ${{ steps.verify.outputs.failed }}
+  checked:
+    description: Total number of checks.
+    value: ${{ steps.verify.outputs.checked }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install offline verifier
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --omit=dev
+    - name: Verify receipts and audit exports
+      id: verify
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_KEYS: ${{ inputs.keys }}
+        INPUT_FAIL_ON_ERROR: ${{ inputs.fail_on_error }}
+        INPUT_REQUIRE_FILES: ${{ inputs.require_files }}
+      run: node "${{ github.action_path }}/src/main.js"

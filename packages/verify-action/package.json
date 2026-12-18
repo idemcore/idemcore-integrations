@@ -1,0 +1,27 @@
+{
+  "name": "@idemcore/verify-action",
+  "version": "0.1.1",
+  "description": "GitHub Action: offline checks of Idemcore receipts, token logs, and audit exports.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./src/main.js",
+  "files": [
+    "src",
+    "action.yml",
+    "examples",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@idemcore/sdk": "0.3.1",
+    "@idemcore/verify-lib": "0.1.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

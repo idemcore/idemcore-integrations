@@ -1,0 +1,65 @@
+{
+  "name": "@idemcore/ai-sdk-provider",
+  "version": "0.1.5",
+  "description": "Vercel AI SDK provider for Idemcore, exposing signed verifiable receipts via providerMetadata.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@ai-sdk/provider": "^4.0.0",
+    "@idemcore/sdk": "0.3.1"
+  },
+  "peerDependencies": {
+    "ai": ">=7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "ai": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "ai": "^7.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://idemcore.net/integrations/ai-sdk",
+  "author": "Idemcore",
+  "keywords": [
+    "ai-sdk",
+    "vercel",
+    "provider",
+    "idemcore",
+    "llm",
+    "receipts",
+    "verifiable-ai"
+  ],
+  "bugs": {
+    "email": "dev@idemcore.net",
+    "url": "https://idemcore.net/contact"
+  }
+}

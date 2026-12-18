@@ -1,0 +1,26 @@
+export {
+  ChatIdemcore,
+  convertMessagesToOpenAI,
+  parseJsonText,
+  IdemcoreAPIError,
+  DEFAULT_IDEMCORE_BASE_URL,
+  DEFAULT_IDEMCORE_MODEL,
+  IDEMCORE_MODELS,
+  type ChatIdemcoreInput,
+  type ChatIdemcoreCallOptions,
+  type IdemcoreModelId,
+  type FetchLike,
+  type OpenAIToolDefinition,
+} from "./chat_models.js";
+export {
+  ReceiptLedger,
+  verifyReceipt,
+  extractReceipt,
+  canonicalReceiptBytes,
+  computeReceiptSha256,
+  type ReceiptEntry,
+  type ReceiptVerificationResult,
+  type VerifyReceiptOptions,
+  type IdemcoreReceipt,
+  type IdemcoreReceiptMetadata,
+} from "./receipt.js";

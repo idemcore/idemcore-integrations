@@ -1,0 +1,14 @@
+# Keep the Apps Script project limited to the add-on sources.
+.git/**
+.gitignore
+.claspignore
+.clasprc.json
+**/.clasprc.json
+README.md
+package.json
+package-lock.json
+node_modules/**
+tests/**
+src/**
+*.md
+listing/**

@@ -1,0 +1,16 @@
+# Example only. Copy into a consuming repo's .github/workflows/ to use it.
+name: Check Idemcore receipts
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify receipts and audit exports (offline)
+        uses: ./packages/verify-action
+        with:
+          path: "receipts/**/*.{json,jsonl,ndjson,log}"

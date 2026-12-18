@@ -1,0 +1,128 @@
+{
+ "id": "chatcmpl-849be2b00b9a8ca67fbf2003",
+ "object": "chat.completion",
+ "created": 1795043538,
+ "model": "qwen3.6-35b-a3b-idna",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "call_e2b00b9a8ca67fbf20030",
+      "type": "function",
+      "function": {
+       "name": "get_weather",
+       "arguments": "{\"city\":\"Hanoi\"}"
+      }
+     }
+    ]
+   },
+   "finish_reason": "tool_calls",
+   "logprobs": null
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 320,
+  "completion_tokens": 26,
+  "total_tokens": 346
+ },
+ "idemcore_receipt": {
+  "receipt_version": "r2",
+  "receipt_id": "rcpt_849be2b00b9a8ca67fbf2003",
+  "issued_at": "2026-11-18T23:12:16.041Z",
+  "tenant_id": "2e98708f-53db-4495-96e4-e44b72c21886",
+  "model_id": "qwen3.6-35b-a3b-idna",
+  "weights_hash": "1cd727e01434b66838baa3f3f7959e5b9131f21af098f9c21bc702828a0624b4",
+  "engine_build": "ec81265f99fc49456e0dc54d39daf9e4c701e8cccdf7b8787776f7d41d4eeed3",
+  "privacy": "hash_only",
+  "prompt_hash": "cda7d8eef6559d0f7ee97de682b1c8aaab24c8f432c61b6aba28e60e1a2cc86d",
+  "params_hash": "84b1cd4f23798704d05d8036f5ce1a7c080ec245470d31c8f9198d8ce77efa38",
+  "decoding": "greedy",
+  "prompt_tokens": 320,
+  "output_tokens": 26,
+  "output_token_hash": "0e7e7deea7fa593c1095c6ef422e6759712b7718152fde4eafa11329c3a3936c",
+  "chain_digest": "8529f839da57ab2de11eb2683123c439a738aef86387363dfaae9a8612bc54fb",
+  "log_ref": "idemcore://logs/rcpt_849be2b00b9a8ca67fbf2003",
+  "variant": 0,
+  "chain_check": "1f53eb463c607fc3",
+  "engine_version": "q38fast-sv1",
+  "output_text_hash": "fe1cee41b0963e3bcb975a3abb8ca717f43c7795a057b5abe8c68e0ae34adc0d",
+  "finish_reason": "stop",
+  "key_id": "ed25519:2fab59995ac55e4f",
+  "signature": "yeutYiNRLrEsf2ZghC9vdqGBnMfI2ub-9GYC0iojnDDXGmbMsErAsZSe0A4xbdvxeOVpPpd5ncEzast_V2KpAg"
+ },
+ "idemcore_salt": "gJ_77lWxiIixhgEx_vBjKJwtvyAiqRx-HXnmYt9dgNA",
+ "idemcore_salt_warning": "Publishing this salt lets anyone who can guess the prompt confirm the guess (it also covers prompt_hash). Disclose it only for answers whose prompts are not sensitive.",
+ "idemcore": {
+  "receipt": {
+   "receipt_version": "r2",
+   "receipt_id": "rcpt_849be2b00b9a8ca67fbf2003",
+   "issued_at": "2026-11-18T23:12:16.041Z",
+   "tenant_id": "2e98708f-53db-4495-96e4-e44b72c21886",
+   "model_id": "qwen3.6-35b-a3b-idna",
+   "weights_hash": "1cd727e01434b66838baa3f3f7959e5b9131f21af098f9c21bc702828a0624b4",
+   "engine_build": "ec81265f99fc49456e0dc54d39daf9e4c701e8cccdf7b8787776f7d41d4eeed3",
+   "privacy": "hash_only",
+   "prompt_hash": "cda7d8eef6559d0f7ee97de682b1c8aaab24c8f432c61b6aba28e60e1a2cc86d",
+   "params_hash": "84b1cd4f23798704d05d8036f5ce1a7c080ec245470d31c8f9198d8ce77efa38",
+   "decoding": "greedy",
+   "prompt_tokens": 320,
+   "output_tokens": 26,
+   "output_token_hash": "0e7e7deea7fa593c1095c6ef422e6759712b7718152fde4eafa11329c3a3936c",
+   "chain_digest": "8529f839da57ab2de11eb2683123c439a738aef86387363dfaae9a8612bc54fb",
+   "log_ref": "idemcore://logs/rcpt_849be2b00b9a8ca67fbf2003",
+   "variant": 0,
+   "chain_check": "1f53eb463c607fc3",
+   "engine_version": "q38fast-sv1",
+   "output_text_hash": "fe1cee41b0963e3bcb975a3abb8ca717f43c7795a057b5abe8c68e0ae34adc0d",
+   "finish_reason": "stop",
+   "key_id": "ed25519:2fab59995ac55e4f",
+   "signature": "yeutYiNRLrEsf2ZghC9vdqGBnMfI2ub-9GYC0iojnDDXGmbMsErAsZSe0A4xbdvxeOVpPpd5ncEzast_V2KpAg"
+  },
+  "disclosure": {
+   "salt": "gJ_77lWxiIixhgEx_vBjKJwtvyAiqRx-HXnmYt9dgNA",
+   "output_token_ids": [
+    248058,
+    198,
+    27,
+    1628,
+    27362,
+    67017,
+    29,
+    198,
+    27,
+    15704,
+    28,
+    8656,
+    29,
+    198,
+    39,
+    70232,
+    198,
+    510,
+    15704,
+    29,
+    198,
+    510,
+    1628,
+    29,
+    198,
+    248059
+   ],
+   "warning": "Publishing this salt lets anyone who can guess the prompt confirm the guess (it also covers prompt_hash). Disclose it only for answers whose prompts are not sensitive."
+  },
+  "prompt_messages": [
+   {
+    "role": "system",
+    "content": "# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"description\": \"Get the current weather for a city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"city\": {\"type\": \"string\"}}, \"required\": [\"city\"]}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT>\n\nIf one of the functions above can provide information you do not have (for example live, current, or account-specific data), call it instead of answering from memory. Never invent such data."
+   },
+   {
+    "role": "user",
+    "content": "What is the weather in Hanoi right now?"
+   }
+  ]
+ }
+}

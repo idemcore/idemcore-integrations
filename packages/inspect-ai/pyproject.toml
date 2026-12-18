@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "idemcore-inspect-ai"
+version = "0.1.0"
+description = "Inspect AI ModelAPI provider for Idemcore deterministic inference with signed verifiable receipts."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Idemcore", email = "dev@idemcore.net" }]
+keywords = ["idemcore", "inspect-ai", "inspect", "evals", "llm", "deterministic", "receipts", "ed25519"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Typing :: Typed",
+]
+dependencies = [
+  "cryptography>=42.0.0",
+  "httpx>=0.27.0",
+  "inspect-ai>=0.3.0",
+]
+
+[project.entry-points."inspect_ai"]
+idemcore = "idemcore_inspect_ai"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.23",
+  "ruff>=0.8",
+  "build>=1.2",
+]
+
+[project.urls]
+Homepage = "https://idemcore.net"
+Documentation = "https://idemcore.net/docs"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+idemcore_inspect_ai = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+

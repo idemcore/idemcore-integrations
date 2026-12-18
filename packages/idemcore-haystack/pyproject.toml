@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "idemcore-haystack"
+version = "0.1.0"
+description = "Haystack chat generator for the Idemcore API with signed, verifiable receipts."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Idemcore", email = "dev@idemcore.net" }]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+keywords = ["haystack", "idemcore", "receipts", "llm", "verifiable-ai"]
+dependencies = [
+  "haystack-ai>=2.0.0",
+  "httpx>=0.27.0",
+  "idemcore>=0.5.0,<0.6",
+]
+
+[project.optional-dependencies]
+verify = ["idemcore-verify>=0.5.0"]
+dev = ["pytest>=8", "ruff>=0.6", "idemcore-verify>=0.5.0"]
+
+[project.urls]
+Homepage = "https://idemcore.net"
+Documentation = "https://idemcore.net/docs"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+idemcore_haystack = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100

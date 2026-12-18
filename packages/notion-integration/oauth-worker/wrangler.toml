@@ -1,0 +1,23 @@
+# Idemcore Notion OAuth + stamp worker.
+# Secrets are set with `wrangler secret put` and are never committed.
+# workers.dev remains enabled for smoke tests. Production traffic uses the route below.
+name = "idemcore-notion-oauth"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+account_id = "7fd24dafc2bca70a1a94d723fc75d8ac"
+workers_dev = true
+
+[vars]
+ENVIRONMENT = "production"
+
+# Production path: more-specific than the api.idemcore.net Custom Domain on idemcore-api.
+# Rollback: remove this route (do not delete the Custom Domain).
+[[routes]]
+pattern = "api.idemcore.net/integrations/notion*"
+zone_name = "idemcore.net"
+
+# Secrets (set with wrangler secret, never commit):
+#   NOTION_CLIENT_ID
+#   NOTION_CLIENT_SECRET
+#   NOTION_REDIRECT_URI   https://api.idemcore.net/integrations/notion/callback
+#   OAUTH_COOKIE_SECRET

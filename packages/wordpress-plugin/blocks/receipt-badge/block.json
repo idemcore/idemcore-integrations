@@ -1,0 +1,19 @@
+{
+  "apiVersion": 3,
+  "name": "idemcore/receipt-badge",
+  "title": "Idemcore Receipt Badge",
+  "category": "widgets",
+  "icon": "yes",
+  "description": "Show an AI-content badge with a receipt id and a verify link.",
+  "textdomain": "idemcore-receipt-stamp",
+  "supports": { "html": false },
+  "attributes": {
+    "receiptId": { "type": "string", "default": "" },
+    "shareId": { "type": "string", "default": "" },
+    "model": { "type": "string", "default": "" },
+    "issuedAt": { "type": "string", "default": "" },
+    "link": { "type": "string", "default": "" }
+  },
+  "editorScript": "file:./edit.js",
+  "render": "file:./render.php"
+}
