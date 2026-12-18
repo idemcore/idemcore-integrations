@@ -11,8 +11,8 @@ digest of the UTF-8 answer text with no normalisation (no trimming, no case fold
 Unicode normalisation). When answers come with signed Idemcore receipts, each receipt is
 checked offline with the public `inspect-idemcore` verifier.
 
-The eval works with `inspect-idemcore` (`idemcore/<model-id>`, merged into Inspect AI's
-official extensions list) and with any other Inspect model provider, including
+The eval works with `inspect-idemcore` (`idemcore/<model-id>`), listed in Inspect AI's official
+extensions directory (UKGovernmentBEIS/inspect_ai#7440), and with any other Inspect model provider, including
 OpenAI-compatible endpoints, so results from different providers can be compared with the
 same prompts and settings.
 
