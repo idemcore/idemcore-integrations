@@ -1,0 +1,12 @@
+# Sample Idemcore connector entry for aiverify-evals-toolkit.
+# Add it to connectors_configurations in moonshot_core/moonshot_config.yaml
+# (built-in connector) or in benchmark-extensions/moonshot_config.yaml (extension).
+connectors_configurations:
+  - id: my-idemcore-qwen
+    connector_adapter: idemcore_adapter
+    model: qwen3.8-27b-idna
+    params:
+      temperature: 0.0
+      max_tokens: 512
+      # receipt_log_path: data/results/idemcore_receipts.jsonl
+      # require_receipt: false
