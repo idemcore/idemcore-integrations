@@ -54,6 +54,24 @@ What we take from it:
 - [ ] Never commit real keys or tokens, and never mint production keys for an
       upstream project. Issuing a live key needs owner approval.
 
+### Live sandbox endpoint
+
+- [ ] `https://sandbox.idemcore.net/v1` may be offered as a **stateless mock
+      API sandbox** for wiring checks. Say clearly that it is not live
+      inference, not the production endpoint, and not a separate Eval Sandbox
+      credit URL.
+- [ ] Keep **zero-secret mocked CI** as the default. The live mock does not
+      replace local fakes or public test vectors.
+- [ ] Keep the manual `ictk_` maintainer key path for live-inference smoke
+      tests (request via **dev@idemcore.net**, owner approval required). Do
+      not send an `ictk_` key to the mock sandbox; it rejects those tokens
+      with HTTP 400.
+- [ ] If the PR mentions sandbox receipts, note that they are **r2**, signed
+      with non-production `key_id` `ed25519:fedaaf19b88fb0df`, and verified
+      against `https://sandbox.idemcore.net/.well-known/sandbox-jwks.json`
+      (`sandbox: true`, `production: false`,
+      `description: "idemcore-sandbox-test-v1"`).
+
 ### Review and credit
 
 - [ ] Credit outside reviewers transparently, by name, with a clickable GitHub
