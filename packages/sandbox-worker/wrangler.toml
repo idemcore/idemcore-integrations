@@ -1,0 +1,29 @@
+# Non-production Idemcore API sandbox Worker.
+# Stateless mock: no database, no production credentials, no prompt logging.
+# Do not put an account id or any secret in this file.
+# Wrangler reads the account from the CLOUDFLARE_ACCOUNT_ID environment variable.
+name = "idemcore-sandbox"
+main = "src/index.ts"
+compatibility_date = "2026-12-23"
+workers_dev = false
+
+# Custom Domain on zone idemcore.net. Deploy creates DNS and the certificate.
+[[routes]]
+pattern = "sandbox.idemcore.net"
+custom_domain = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
+# Signing key is a Worker secret, never a committed var.
+# Set with: npx wrangler secret put SANDBOX_SIGNING_KEY_JWK
+[secrets]
+required = [ "SANDBOX_SIGNING_KEY_JWK" ]

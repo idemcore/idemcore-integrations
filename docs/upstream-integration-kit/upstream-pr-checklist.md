@@ -54,6 +54,15 @@ What we take from it:
 - [ ] Never commit real keys or tokens, and never mint production keys for an
       upstream project. Issuing a live key needs owner approval.
 
+### Live sandbox endpoint (planned / draft)
+
+- [ ] Do **not** advertise `https://sandbox.idemcore.net/v1` in an upstream PR
+      or issue while it is still planned / not yet live.
+- [ ] After the owner deploys and smoke-tests the mock Worker, it may be
+      offered as a zero-secret wiring check. It does not replace mocked CI,
+      and it does not replace a manual `ictk_` maintainer key for live
+      inference (request via **dev@idemcore.net**, owner approval required).
+
 ### Review and credit
 
 - [ ] Credit outside reviewers transparently, by name, with a clickable GitHub

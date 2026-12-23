@@ -1,8 +1,8 @@
 # Maintainer sandbox API key: spec and request guide
 
 > **Status: policy and template.** Sandbox keys for upstream maintainers are
-> issued **manually** by Idemcore on request. There is no automated self-serve
-> sandbox endpoint. Nothing in this document issues, mints or stores a key.
+> issued **manually** by Idemcore on request. Nothing in this document issues,
+> mints or stores a key.
 
 Upstream maintainers sometimes need to run an integration against the live
 Idemcore API, for example to review a connector or to reproduce a bug. This
@@ -79,6 +79,25 @@ into a GitHub issue, pull request or CI log.
 
 To revoke a key early, or to report a leaked key, email dev@idemcore.net with
 the project name.
+
+## Live sandbox endpoint (planned / draft)
+
+A stateless mock Worker for connector wiring is drafted in
+[`packages/sandbox-worker/`](../../packages/sandbox-worker/). The planned base
+URL is `https://sandbox.idemcore.net/v1`.
+
+**This hostname is not live.** Contributors must not advertise it in external
+pull requests or issues until the owner deploys the Worker and a smoke test
+passes.
+
+When it is live, the mock endpoint is meant for client wiring, error-scenario
+headers, and offline checks of **sandbox-signed** receipts. It does not run a
+model. It rejects live `ictk_` tokens with HTTP 400 so a maintainer key is not
+sent to the mock by accident.
+
+Manual `ictk_` maintainer keys requested from **dev@idemcore.net** remain the
+path for live-inference smoke tests. Issuing any live key still requires owner
+approval.
 
 ## 4. Rules for Idemcore contributors
 

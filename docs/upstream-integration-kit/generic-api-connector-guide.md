@@ -58,6 +58,22 @@ jq '.choices[0].message.content, .idemcore.receipt.receipt_id' resp.json
 
 `GET /health` is a health check that needs no key.
 
+## Live sandbox endpoint (planned / draft)
+
+A non-production mock of this API is drafted for
+`https://sandbox.idemcore.net/v1` (see
+[`packages/sandbox-worker/`](../../packages/sandbox-worker/)).
+
+**This hostname is not live.** Do not put it in upstream pull requests or
+issues until it is deployed and smoke-tested.
+
+The mock is for wiring checks only: model list, deterministic chat text,
+`X-Sandbox-Scenario` errors (`unauthorized`, `rate_limit`, `warming_up`,
+`no_receipt`), and offline verification of receipts signed with the sandbox
+test key published at `GET /.well-known/sandbox-jwks.json`. It is not live
+inference. Live smoke tests still use `https://api.idemcore.net/v1` and a
+maintainer key from **dev@idemcore.net** when owner approval is given.
+
 ## OpenAI SDK (Python)
 
 ```python
