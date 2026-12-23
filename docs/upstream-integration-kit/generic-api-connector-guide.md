@@ -95,6 +95,36 @@ OpenAI-compatible chat endpoint:
 | Model | an id from `GET /v1/models`, for example `qwen3.8-27b-idna` |
 | Answer text | `choices[0].message.content` |
 
+Copy-paste values for the toolkit's **Edit Custom Application Configuration**
+panel, following the example that
+[@aivf-harry](https://github.com/aivf-harry) shared
+[on aiverify-evals-toolkit#51](https://github.com/aiverify-foundation/aiverify-evals-toolkit/pull/51#issuecomment-7985684167):
+
+| Field | Value |
+| --- | --- |
+| Custom Application | `API Connector` |
+| API Type | `POST` |
+| URL | `https://api.idemcore.net/v1/chat/completions` |
+| Authorization Type | Bearer token authorization with your Idemcore API key (`IDEMCORE_API_KEY`) |
+| Request Body | see below |
+
+Request Body (keep `{{prompt}}` where the evaluation prompt should be inserted):
+
+```json
+{
+  "model": "qwen3.8-27b-idna",
+  "messages": [
+    {
+      "role": "user",
+      "content": "{{prompt}}"
+    }
+  ]
+}
+```
+
+To use another hosted model, replace `"model"` with its id, for example
+`qwen3.6-35b-a3b-idna`.
+
 A generic API connector does not keep the signed receipt. Save the raw
 response JSON if you want to check receipts later (see
 [Signed receipts](#signed-receipts)).
