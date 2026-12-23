@@ -1,11 +1,18 @@
 # Idemcore API sandbox Worker
 
 Stateless Cloudflare Worker that serves a **non-production mock** of the
-OpenAI-compatible Idemcore API at `https://sandbox.idemcore.net/v1`.
+OpenAI-compatible Idemcore API.
 
-This package is a draft. The hostname is **planned / not yet live**. Do not
-advertise `https://sandbox.idemcore.net/v1` in external pull requests or issues
-until the owner deploys it and a smoke test passes.
+**Live base URL:** `https://sandbox.idemcore.net/v1`
+
+This is a **stateless mock API sandbox**. It is not live inference, not a
+production endpoint, and not a separate Eval Sandbox credit URL. Zero-secret
+mocked CI remains the default for upstream pull requests. Live-inference
+smoke tests still use a manual `ictk_` maintainer key from
+**dev@idemcore.net** with owner approval.
+
+The deployed Worker code is the same as commit `48ef55a`. Live smoke tests
+needed no functional code edits.
 
 The Worker:
 
@@ -96,8 +103,16 @@ The JWKS documents carry the non-production label **outside** the receipt:
 }
 ```
 
-The published JWK includes `kty`, `crv`, `x`, and `kid` only. Private
-parameter `d` is never returned.
+The published JWK includes `kty`, `crv`, `x`, and `kid` only. Private key
+material is never returned.
+
+Live non-production key metadata:
+
+| Field | Value |
+| --- | --- |
+| `key_id` | `ed25519:fedaaf19b88fb0df` |
+| Public JWK `x` | `tQwpa79_58TwlXxKNakxi91T-WCKTN9XxvQmhJknCXU` |
+| Metadata | `GET https://sandbox.idemcore.net/v1/sandbox/public-key` and `GET https://sandbox.idemcore.net/.well-known/sandbox-jwks.json` |
 
 These receipts are mock wiring artefacts. Hash fields are deterministic
 placeholders. An L1 signature check against the sandbox public key can pass.
@@ -120,32 +135,46 @@ not use a committed private key.
 
 Generate a fresh non-production key locally. Do not commit the output.
 
+A first-time deploy cannot use `wrangler secret put` before the Worker exists,
+and `[secrets] required` blocks `wrangler deploy` until the secret is present.
+Create the Worker and upload the signing key together:
+
 ```bash
 cd packages/sandbox-worker
 node scripts/generate-sandbox-key.mjs > /tmp/sandbox-signing.jwk
-npx wrangler secret put SANDBOX_SIGNING_KEY_JWK < /tmp/sandbox-signing.jwk
-rm /tmp/sandbox-signing.jwk
+printf 'SANDBOX_SIGNING_KEY_JWK=%s\n' "$(cat /tmp/sandbox-signing.jwk)" > /tmp/sandbox-signing.env
+npx wrangler deploy --secrets-file /tmp/sandbox-signing.env
+rm -f /tmp/sandbox-signing.jwk /tmp/sandbox-signing.env
 ```
+
+Delete the temporary secrets file immediately after deploy. Do not commit it.
+
+After the Worker exists, later key rotation can use
+`npx wrangler secret put SANDBOX_SIGNING_KEY_JWK`.
 
 `wrangler.toml` does not contain an account id. Set `CLOUDFLARE_ACCOUNT_ID` in
 the deploy environment if Wrangler needs it.
 
-This repository change does **not** deploy the Worker.
-
 ## Deploy checklist (owner)
 
-1. Confirm `sandbox.idemcore.net` is free on zone `idemcore.net` (no conflicting CNAME).
-2. Export `CLOUDFLARE_ACCOUNT_ID` for the account that owns the zone. Do not commit it.
-3. Generate a fresh Ed25519 JWK and store it with `wrangler secret put SANDBOX_SIGNING_KEY_JWK`.
-4. From `packages/sandbox-worker`, run `npx wrangler deploy`.
-5. Add the recommended Cloudflare rate-limit rule below.
-6. Run the smoke test. Only after it passes, update the integration-kit docs from
-   "planned / not yet live" to live.
+The mock is already live at `https://sandbox.idemcore.net/v1`. For a later
+redeploy:
+
+1. Export `CLOUDFLARE_ACCOUNT_ID` for the account that owns the zone. Do not commit it.
+2. Generate a fresh Ed25519 JWK if rotating the sandbox key.
+3. First-time deploy: `npx wrangler deploy --secrets-file <file>`, then delete the file.
+4. Later deploys: `npx wrangler deploy`. Use `wrangler secret put` only after the Worker exists.
+5. Add the recommended Cloudflare rate-limit rule below if it is not already configured.
+6. Re-run the smoke test.
 
 ## Recommended edge rate limit
 
-The Worker itself does not claim an in-memory rate limit. After deploy, add a
-Cloudflare WAF rate-limiting rule on zone `idemcore.net`:
+The Worker itself does not claim an in-memory rate limit. A Cloudflare WAF
+rate-limiting rule of **30 requests per minute per IP** is a recommended
+dashboard setup step. This README does **not** claim that rule is already
+active at the edge.
+
+Suggested rule on zone `idemcore.net`:
 
 - Hostname equals `sandbox.idemcore.net`
 - Characteristic: IP
@@ -159,7 +188,7 @@ Free-plan zones may only expose a subset of rate-limit fields; if hostname
 matching is unavailable, match path `/` on the sandbox hostname after the
 Custom Domain is attached, or use the dashboard fields the plan allows.
 
-## Smoke test (after deploy)
+## Smoke test
 
 ```bash
 BASE=https://sandbox.idemcore.net
@@ -203,7 +232,7 @@ Expect `200`, `200` without a receipt, `401`, `429`, `503`, and `400` for the
 Offline receipt check: save `.idemcore.receipt` from `/tmp/sandbox-ok.json`,
 fetch `/.well-known/sandbox-jwks.json`, and verify the Ed25519 signature with
 the sandbox public key (not the production keys bundled in the SDKs). Confirm
-the JWKS body has no `"d"` member.
+the JWKS body contains only public key fields.
 
 ## Wrangler config
 

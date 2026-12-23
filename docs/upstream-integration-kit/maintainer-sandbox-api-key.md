@@ -80,24 +80,60 @@ into a GitHub issue, pull request or CI log.
 To revoke a key early, or to report a leaked key, email dev@idemcore.net with
 the project name.
 
-## Live sandbox endpoint (planned / draft)
+## Live sandbox endpoint
 
-A stateless mock Worker for connector wiring is drafted in
-[`packages/sandbox-worker/`](../../packages/sandbox-worker/). The planned base
-URL is `https://sandbox.idemcore.net/v1`.
+A **stateless mock API sandbox** is live at
+`https://sandbox.idemcore.net/v1` (Worker package:
+[`packages/sandbox-worker/`](../../packages/sandbox-worker/)).
 
-**This hostname is not live.** Contributors must not advertise it in external
-pull requests or issues until the owner deploys the Worker and a smoke test
-passes.
+This hostname is:
 
-When it is live, the mock endpoint is meant for client wiring, error-scenario
-headers, and offline checks of **sandbox-signed** receipts. It does not run a
-model. It rejects live `ictk_` tokens with HTTP 400 so a maintainer key is not
-sent to the mock by accident.
+- a mock for client wiring, error handling, and offline checks of
+  **sandbox-signed** receipts
+- **not** live inference
+- **not** a production endpoint (`https://api.idemcore.net/v1` remains the
+  production API)
+- **not** a separate Eval Sandbox credit URL
 
-Manual `ictk_` maintainer keys requested from **dev@idemcore.net** remain the
-path for live-inference smoke tests. Issuing any live key still requires owner
+Zero-secret mocked CI remains the default for upstream pull requests. Manual
+`ictk_` maintainer keys requested from **dev@idemcore.net** remain the path
+for live-inference smoke tests. Issuing any live key still requires owner
 approval.
+
+The mock accepts a missing `Authorization` header or a placeholder such as
+`Bearer idemcore_sandbox_demo`. It rejects live `ictk_` tokens with HTTP 400
+so a maintainer key is not sent to the mock by accident.
+
+`POST /v1/chat/completions` honours `X-Sandbox-Scenario`:
+
+| Value | Response |
+| --- | --- |
+| omitted or `ok` | `200` with mock completion, signed receipt, and `Idemcore-Receipt-Id` |
+| `no_receipt` | `200` without `idemcore.receipt` or `Idemcore-Receipt-Id` |
+| `unauthorized` | `401` |
+| `rate_limit` | `429` with `Retry-After` |
+| `warming_up` | `503` with `code: "warming_up"` and `Retry-After` |
+| any other value | `400` |
+
+Request bodies larger than 16 KB are rejected with HTTP 413.
+
+Mock receipts use the public **r2** closed field set, matching
+[`fixtures/mock-chat-completion.example.json`](fixtures/mock-chat-completion.example.json).
+They are signed with the non-production sandbox key:
+
+| Field | Value |
+| --- | --- |
+| `key_id` | `ed25519:fedaaf19b88fb0df` |
+| Public JWK `x` | `tQwpa79_58TwlXxKNakxi91T-WCKTN9XxvQmhJknCXU` |
+| Metadata | `GET https://sandbox.idemcore.net/v1/sandbox/public-key` and `GET https://sandbox.idemcore.net/.well-known/sandbox-jwks.json` |
+| JWKS labels | `sandbox: true`, `production: false`, `description: "idemcore-sandbox-test-v1"` |
+
+Pass that sandbox JWKS when verifying. These receipts will not match the
+production keys bundled in the SDKs. Hash fields are deterministic mock
+placeholders, not commitments from a live model run.
+
+A Cloudflare zone WAF rule of 30 requests per minute per IP is a recommended
+dashboard setup step. It is **not** documented here as already active.
 
 ## 4. Rules for Idemcore contributors
 
