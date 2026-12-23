@@ -34,6 +34,13 @@ This monorepo does not rebuild it. Tools it exposes (from the 0.1.0 README):
 - `idemcore_verify_audit` — check a saved audit bundle offline
 - `idemcore_trusted_keys` — list the public keys used for signature checks
 
+## Upstream integration kit
+
+Guides for connecting evaluation harnesses and applications to the
+OpenAI-compatible Idemcore API, checking signed receipts offline, running
+integration tests without secrets, and preparing upstream pull requests:
+[`docs/upstream-integration-kit/`](docs/upstream-integration-kit/README.md).
+
 ## Public SDKs this repo builds on
 
 Inspected from the published packages (not from any private engine source):

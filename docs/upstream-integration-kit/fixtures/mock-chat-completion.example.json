@@ -1,0 +1,29 @@
+{
+  "_comment": "Mock Idemcore chat completion response for offline tests. No API key. The receipt fields are placeholders, not a signed receipt; use the public SDK test vectors for signature checks.",
+  "id": "chatcmpl-mock-0001",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "qwen3.8-27b-idna",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Red, green and blue."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "idemcore": {
+    "receipt": {
+      "receipt_version": "r2",
+      "receipt_id": "rcpt_000000000000000000000000",
+      "_placeholder": true
+    }
+  }
+}
