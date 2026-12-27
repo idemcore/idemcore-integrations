@@ -153,7 +153,7 @@ def all_recorded_text(span: Any) -> str:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports():
-    assert io.__version__ == "0.1.0"
+    assert io.__version__ == "0.1.1"
     assert io.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert io.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert io.OTEL_AVAILABLE is SDK_AVAILABLE or io.OTEL_AVAILABLE

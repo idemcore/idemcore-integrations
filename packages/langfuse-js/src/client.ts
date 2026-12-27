@@ -32,7 +32,7 @@ export type IdemcoreModel = (typeof IDEMCORE_MODELS)[number];
 export const REQUIRED_TEMPERATURE = 0;
 export const DEFAULT_MAX_RETRIES = 2;
 export const TRACE_NAME = "idemcore.chat";
-const PACKAGE_VERSION = "0.1.0";
+const PACKAGE_VERSION = "0.1.1";
 const RETRY_STATUS = new Set([408, 409, 429, 500, 502, 503, 504]);
 const RESERVED_BODY_KEYS = new Set(["temperature", "model", "messages", "stream"]);
 

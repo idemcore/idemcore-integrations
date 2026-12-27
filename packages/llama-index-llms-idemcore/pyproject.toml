@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llama-index-llms-idemcore"
-version = "0.1.4"
+version = "0.1.5"
 description = "LlamaIndex LLM for Idemcore, with signed verifiable receipts in response metadata."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 authors = [{ name = "Don Wick", email = "don.wick@idemcore.net" }]
 dependencies = [
-  "idemcore>=0.3.1,<0.4",
+  "idemcore>=0.3.1",
   "llama-index-core>=0.12.0",
 ]
 

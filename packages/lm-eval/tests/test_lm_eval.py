@@ -129,7 +129,7 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 # ------------------------------------------------------------------ registry
 def test_package_import_registers_model():
-    assert idemcore_lm_eval.__version__ == "0.1.0"
+    assert idemcore_lm_eval.__version__ == "0.1.1"
     cls = get_model("idemcore")
     assert cls is IdemcoreLM
     assert issubclass(cls, LM)

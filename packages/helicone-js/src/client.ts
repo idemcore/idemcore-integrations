@@ -48,7 +48,7 @@ export const HEADER_HELICONE_USER_ID = "Helicone-User-Id";
 export const HEADER_HELICONE_SESSION_ID = "Helicone-Session-Id";
 export const HEADER_HELICONE_ID = "helicone-id";
 
-const PACKAGE_VERSION = "0.1.0";
+const PACKAGE_VERSION = "0.1.1";
 const RETRY_STATUS = new Set([408, 409, 429, 500, 502, 503, 504]);
 const RESERVED_BODY_KEYS = new Set(["temperature", "model", "messages", "stream"]);
 

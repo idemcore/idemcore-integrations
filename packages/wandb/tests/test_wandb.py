@@ -150,7 +150,7 @@ def logged_metrics(wb: FallbackWandbClient) -> list[float]:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert iw.__version__ == "0.1.0"
+    assert iw.__version__ == "0.1.1"
     assert iw.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert iw.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert iw.SUPPORTED_MODELS == (

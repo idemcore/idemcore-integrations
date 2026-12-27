@@ -40,7 +40,7 @@ WHOLE = "int" + "eger"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -187,7 +187,7 @@ def test_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_env_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", DUMMY_KEY)
-    assert IdemcoreMirascopeClient().model == "qwen3.8-27b-idna"
+    assert IdemcoreMirascopeClient().model == "qwen3-30b-a3b-fp8"
 
 
 def test_unsupported_model() -> None:
@@ -205,7 +205,7 @@ def test_supported_models(model: str) -> None:
 
 
 def test_three_hosted_models() -> None:
-    assert im.SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert im.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
 
 
 def test_temperature_enforced() -> None:
@@ -413,14 +413,14 @@ def test_decorator_prompt_and_docstring_system() -> None:
     rec = Recorder()
     client = make_client(rec)
 
-    @idemcore_call(model="gpt-oss-120b", client=client)
+    @idemcore_call(model="qwen3-vl-30b-a3b-fp8", client=client)
     def recommend(genre: str) -> str:
         """You are a librarian."""
         return f"Recommend a {genre} book"
 
     resp = recommend("fantasy")
     body = rec.requests[0]["body"]
-    assert body["model"] == "gpt-oss-120b"
+    assert body["model"] == "qwen3-vl-30b-a3b-fp8"
     assert body["temperature"] == 0.0
     assert body["messages"] == [
         {"role": "system", "content": "You are a librarian."},
@@ -531,7 +531,7 @@ async def test_async_decorator() -> None:
     rec = Recorder(reply='{"title": "x", "year": 2001}')
     client = make_async_client(rec)
 
-    @async_idemcore_call(client=client, response_model=MovieTD, model="qwen3.6-35b-a3b-idna")
+    @async_idemcore_call(client=client, response_model=MovieTD, model="qwen3-coder-30b-a3b-fp8")
     async def movie(name: str) -> str:
         """Movie expert."""
         return f"Movie {name}"
@@ -539,7 +539,7 @@ async def test_async_decorator() -> None:
     resp = await movie("x")
     assert resp.parsed == {"title": "x", "year": 2001}
     body = rec.requests[0]["body"]
-    assert body["model"] == "qwen3.6-35b-a3b-idna"
+    assert body["model"] == "qwen3-coder-30b-a3b-fp8"
     assert body["messages"][0]["content"].startswith("Movie expert.")
 
     @async_idemcore_call(client=client)

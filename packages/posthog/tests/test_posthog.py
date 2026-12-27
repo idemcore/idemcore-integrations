@@ -41,7 +41,7 @@ DUMMY_PH = "phc_test_posthog_secret_value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -204,14 +204,14 @@ def test_supported_models(model: str) -> None:
 
 
 def test_three_models() -> None:
-    assert ip.SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
-    assert ip.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert ip.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
+    assert ip.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
 
 
 def test_per_call_model_override() -> None:
     rec = Recorder()
-    make_client(rec).chat("hi", model="gpt-oss-120b")
-    assert rec.requests[0]["body"]["model"] == "gpt-oss-120b"
+    make_client(rec).chat("hi", model="qwen3-vl-30b-a3b-fp8")
+    assert rec.requests[0]["body"]["model"] == "qwen3-vl-30b-a3b-fp8"
     with pytest.raises(IdemcoreConfigError):
         make_client(rec).chat("hi", model="nope")
 
@@ -231,7 +231,7 @@ def test_sync_completion_emits_ai_generation() -> None:
     assert event["event"] == "$ai_generation"
     props = event["properties"]
     assert props["$ai_trace_id"] and props["$ai_span_id"]
-    assert props["$ai_model"] == "qwen3.8-27b-idna"
+    assert props["$ai_model"] == "qwen3-30b-a3b-fp8"
     assert props["$ai_provider"] == "idemcore"
     assert props["$ai_input"] == [{"role": "user", "content": "hello"}]
     assert props["$ai_output_choices"] == [{"role": "assistant", "content": "answer: hello"}]
@@ -541,9 +541,9 @@ def test_attach_redacted_payload() -> None:
 def test_record_receipt_in_posthog_targets() -> None:
     receipt = make_receipt()
     recorder = FallbackPostHogRecorder()
-    event = record_receipt_in_posthog(recorder, receipt, model="gpt-oss-120b")
+    event = record_receipt_in_posthog(recorder, receipt, model="qwen3-vl-30b-a3b-fp8")
     assert event["written"] == ["FallbackPostHogRecorder"]
-    assert recorder.properties[0]["$ai_model"] == "gpt-oss-120b"
+    assert recorder.properties[0]["$ai_model"] == "qwen3-vl-30b-a3b-fp8"
 
     lst: list[Any] = []
     assert record_receipt_in_posthog(lst, receipt)["written"] == ["list"]
@@ -921,7 +921,7 @@ def test_stdlib_urllib_transport_local_server() -> None:
                 body = json.dumps(
                     {
                         "id": "c",
-                        "model": "qwen3.8-27b-idna",
+                        "model": "qwen3-30b-a3b-fp8",
                         "choices": [{"message": {"role": "assistant", "content": "ok"}}],
                         "idemcore_receipt": receipt,
                     }

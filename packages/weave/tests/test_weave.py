@@ -41,7 +41,7 @@ DUMMY_KEY = "test-secret-key-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -133,11 +133,11 @@ def scores(wc: FallbackWeaveClient) -> list[float]:
 def test_version_and_exports() -> None:
     assert iw.__version__ == "0.1.0"
     assert iw.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert iw.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert iw.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert iw.SUPPORTED_MODELS == (
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     )
     assert isinstance(WEAVE_AVAILABLE, bool)
     for name in (
@@ -192,10 +192,10 @@ def test_chat_sync_records_attributes_summary_and_feedback() -> None:
 
     assert result.content == "answer: hello"
     assert result.receipt_verified is True
-    assert result.model == "qwen3.8-27b-idna"
+    assert result.model == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert rec.requests[0]["body"]["temperature"] == 0.0
-    assert rec.requests[0]["body"]["model"] == "qwen3.8-27b-idna"
+    assert rec.requests[0]["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["headers"]["authorization"] == f"Bearer {DUMMY_KEY}"
 
     digest = compute_receipt_sha256(make_receipt())
@@ -209,7 +209,7 @@ def test_chat_sync_records_attributes_summary_and_feedback() -> None:
         assert meta["idemcore.receipt.verified"] is True
         assert meta["idemcore.receipt.key_id"] == "idemcore-key-1"
         assert meta["idemcore.temperature"] == 0.0
-        assert meta["idemcore.model"] == "qwen3.8-27b-idna"
+        assert meta["idemcore.model"] == "qwen3-30b-a3b-fp8"
         assert "idemcore.receipt.reason" not in meta
     assert call.inputs == {"messages": [{"role": "user", "content": "hello"}]}
     assert call.output == "answer: hello"
@@ -242,7 +242,7 @@ async def test_chat_async_works() -> None:
     assert scores(wc) == [1.0]
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models_supported(model: str) -> None:
     rec = Recorder()
     client = make_client(rec, model=model)
@@ -254,8 +254,8 @@ def test_all_models_supported(model: str) -> None:
 def test_per_call_model_override() -> None:
     rec = Recorder()
     client = make_client(rec)
-    client.chat("m", model="gpt-oss-120b")
-    assert rec.requests[0]["body"]["model"] == "gpt-oss-120b"
+    client.chat("m", model="qwen3-vl-30b-a3b-fp8")
+    assert rec.requests[0]["body"]["model"] == "qwen3-vl-30b-a3b-fp8"
     with pytest.raises(IdemcoreConfigError):
         client.chat("m", model="unknown")
 

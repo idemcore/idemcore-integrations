@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/ai-sdk-provider",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Vercel AI SDK provider for Idemcore, exposing signed verifiable receipts via providerMetadata.",
   "license": "Apache-2.0",
   "type": "module",

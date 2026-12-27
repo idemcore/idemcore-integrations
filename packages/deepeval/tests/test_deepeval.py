@@ -519,7 +519,7 @@ def test_assert_valid_receipt_with_llm():
 
 
 def test_package_exports():
-    assert ide.__version__ == "0.1.0"
+    assert ide.__version__ == "0.1.1"
     assert set(ide.SUPPORTED_MODELS) == {
         "qwen3-30b-a3b-fp8",
         "qwen3-coder-30b-a3b-fp8",

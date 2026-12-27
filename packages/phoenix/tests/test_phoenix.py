@@ -141,7 +141,7 @@ def event_names(span: Any) -> list[str]:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports() -> None:
-    assert ip.__version__ == "0.1.0"
+    assert ip.__version__ == "0.1.1"
     for name in ip.__all__:
         assert hasattr(ip, name), name
 

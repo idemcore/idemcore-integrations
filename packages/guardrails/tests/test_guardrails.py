@@ -42,7 +42,7 @@ DUMMY_KEY = "test-idemcore-secret-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -139,7 +139,7 @@ def test_sync_chat_verifies_receipt() -> None:
     assert req["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert req["headers"]["authorization"] == f"Bearer {DUMMY_KEY}"
     assert req["body"]["temperature"] == 0.0
-    assert req["body"]["model"] == "qwen3.8-27b-idna"
+    assert req["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert len(client.ledger) == 1
 
 
@@ -210,11 +210,11 @@ def test_header_receipt() -> None:
 
 def test_three_models() -> None:
     assert ig.SUPPORTED_MODELS == (
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     )
-    assert ig.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert ig.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
 
 
 @pytest.mark.parametrize("model", list(ig.SUPPORTED_MODELS))
@@ -348,8 +348,8 @@ def test_adapter_requires_prompt_or_messages() -> None:
 
 
 def test_adapter_builds_client_from_kwargs() -> None:
-    llm = make_guardrails_llm(api_key=DUMMY_KEY, transport=Recorder(), model="gpt-oss-120b")
-    assert llm.model == "gpt-oss-120b"
+    llm = make_guardrails_llm(api_key=DUMMY_KEY, transport=Recorder(), model="qwen3-vl-30b-a3b-fp8")
+    assert llm.model == "qwen3-vl-30b-a3b-fp8"
     assert llm(prompt="k") == "answer: k"
 
 
@@ -363,8 +363,8 @@ def test_adapter_rejects_client_and_kwargs() -> None:
 def test_adapter_model_override_and_reset() -> None:
     rec = Recorder()
     llm = make_guardrails_llm(make_client(rec))
-    llm(prompt="a", model="qwen3.6-35b-a3b-idna", max_tokens=7)
-    assert rec.requests[0]["body"]["model"] == "qwen3.6-35b-a3b-idna"
+    llm(prompt="a", model="qwen3-coder-30b-a3b-fp8", max_tokens=7)
+    assert rec.requests[0]["body"]["model"] == "qwen3-coder-30b-a3b-fp8"
     assert rec.requests[0]["body"]["max_tokens"] == 7
     assert len(llm.receipts) == 1
     llm.reset()

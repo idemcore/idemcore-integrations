@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/braintrust",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Braintrust eval logging and tracing integration for Idemcore hosted models with signed receipt verification.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

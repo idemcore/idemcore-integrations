@@ -40,7 +40,7 @@ DUMMY_DSN = "sentry-dsn-test-value-not-real"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "receipt_id": f"rcpt-{n}",
@@ -295,7 +295,7 @@ def test_unsupported_model() -> None:
         make_client(Recorder(), model="other-model")
 
 
-MODEL_NAMES = ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+MODEL_NAMES = ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
 
 
 @pytest.mark.parametrize("model", MODEL_NAMES)
@@ -309,13 +309,13 @@ def test_supported_models(model: str) -> None:
 
 def test_three_models() -> None:
     assert ics.SUPPORTED_MODELS == MODEL_NAMES
-    assert ics.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert ics.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
 
 
 def test_per_call_model_override() -> None:
     rec = Recorder()
-    make_client(rec).chat("hi", model="gpt-oss-120b")
-    assert rec.requests[0]["body"]["model"] == "gpt-oss-120b"
+    make_client(rec).chat("hi", model="qwen3-vl-30b-a3b-fp8")
+    assert rec.requests[0]["body"]["model"] == "qwen3-vl-30b-a3b-fp8"
     with pytest.raises(IdemcoreConfigError):
         make_client(rec).chat("hi", model="nope")
 
@@ -343,13 +343,13 @@ def test_sync_completion_records_genai_span() -> None:
     assert len(hub.spans) == 1
     span = hub.spans[0]
     assert span.op == "gen_ai.chat"
-    assert span.name == "chat qwen3.8-27b-idna"
+    assert span.name == "chat qwen3-30b-a3b-fp8"
     assert span.finished
     data = span.data
     assert data["gen_ai.system"] == "idemcore"
     assert data["gen_ai.operation.name"] == "chat"
-    assert data["gen_ai.request.model"] == "qwen3.8-27b-idna"
-    assert data["gen_ai.response.model"] == "qwen3.8-27b-idna"
+    assert data["gen_ai.request.model"] == "qwen3-30b-a3b-fp8"
+    assert data["gen_ai.response.model"] == "qwen3-30b-a3b-fp8"
     assert data["gen_ai.usage.input_tokens"] == 3
     assert data["gen_ai.usage.output_tokens"] == 2
     assert data["gen_ai.usage.total_tokens"] == 5
@@ -360,7 +360,7 @@ def test_sync_completion_records_genai_span() -> None:
     assert data["idemcore.receipt.id"] == "rcpt-1"
     assert data["receipt_id"] == "rcpt-1"
     assert data["chain_digest"] == f"{101:064x}"
-    assert data["model"] == "qwen3.8-27b-idna"
+    assert data["model"] == "qwen3-30b-a3b-fp8"
     assert data["verified"] is True
     assert "idemcore.receipt.reason" not in data
     assert json.loads(data["idemcore.input"]) == [{"role": "user", "content": "hi"}]
@@ -748,8 +748,8 @@ def test_redacted_receipt_helper() -> None:
 # ------------------------------------------------------------------ helper
 def test_record_receipt_in_sentry_targets() -> None:
     hub = FallbackSentryHub()
-    rec = record_receipt_in_sentry(hub, make_receipt(), model="gpt-oss-120b")
-    assert rec["verified"] is True and rec["model_name"] == "gpt-oss-120b"
+    rec = record_receipt_in_sentry(hub, make_receipt(), model="qwen3-vl-30b-a3b-fp8")
+    assert rec["verified"] is True and rec["model_name"] == "qwen3-vl-30b-a3b-fp8"
     sdk = FakeSentrySdk()
     record_receipt_in_sentry(sdk, make_receipt())
     assert sdk.spans[0].status == "ok"
