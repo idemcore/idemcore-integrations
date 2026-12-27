@@ -131,7 +131,7 @@ def scores(op: FallbackOpikClient) -> list[float]:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert io_mod.__version__ == "0.1.0"
+    assert io_mod.__version__ == "0.1.1"
     assert io_mod.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert io_mod.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert io_mod.SUPPORTED_MODELS == (

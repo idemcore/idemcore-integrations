@@ -89,4 +89,4 @@ export type {
 
 export { createIdemcoreDatadogClient as default } from "./client.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";

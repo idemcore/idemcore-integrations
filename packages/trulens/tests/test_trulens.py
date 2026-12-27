@@ -39,7 +39,7 @@ DUMMY_KEY = "test-idemcore-secret-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -133,7 +133,7 @@ def test_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_env_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", DUMMY_KEY)
-    assert IdemcoreTruLensProvider().model == "qwen3.8-27b-idna"
+    assert IdemcoreTruLensProvider().model == "qwen3-30b-a3b-fp8"
 
 
 def test_unsupported_model() -> None:

@@ -40,7 +40,7 @@ class Book:
     author: str
 
 
-@idemcore_call(model="qwen3.8-27b-idna", response_model=Book)
+@idemcore_call(model="qwen3-30b-a3b-fp8", response_model=Book)
 def recommend_book(genre: str) -> str:
     """You are a librarian."""
     return f"Recommend a {genre} book as JSON with title and author."
@@ -124,9 +124,9 @@ result = verify_receipt(receipt, expected_sha256=receipt_sha256)
 
 ## Supported models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

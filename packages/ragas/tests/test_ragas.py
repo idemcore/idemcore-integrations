@@ -120,7 +120,7 @@ class FakeHumanMessage:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_subclass():
-    assert ir.__version__ == "0.1.0"
+    assert ir.__version__ == "0.1.1"
     llm = make_llm(Recorder())
     assert isinstance(llm, RagasLLMBase)
     if RAGAS_AVAILABLE:

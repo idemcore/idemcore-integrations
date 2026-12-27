@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/llamaindex",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "LlamaIndex.TS ToolCallLLM provider for Idemcore hosted models with signed verifiable receipts.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

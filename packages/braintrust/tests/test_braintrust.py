@@ -147,7 +147,7 @@ def metas(bt: FallbackBraintrustClient) -> list[dict[str, Any]]:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert ib.__version__ == "0.1.0"
+    assert ib.__version__ == "0.1.1"
     assert ib.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert ib.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert ib.SUPPORTED_MODELS == (

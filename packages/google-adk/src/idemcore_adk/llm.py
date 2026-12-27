@@ -25,7 +25,7 @@ SUPPORTED_MODELS: tuple[str, ...] = (
 IDEMCORE_ENV_KEY = "IDEMCORE_API_KEY"
 DETERMINISTIC_TEMPERATURE = 0.0
 DEFAULT_TIMEOUT = 120.0
-PACKAGE_VERSION = "0.1.0"
+PACKAGE_VERSION = "0.1.1"
 
 _FINISH_REASONS: dict[str, types.FinishReason] = {
     "stop": types.FinishReason.STOP,

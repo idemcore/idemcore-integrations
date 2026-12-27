@@ -40,7 +40,7 @@ DUMMY_HK = "test-helicone-secret-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -239,15 +239,15 @@ def test_all_models_supported(model: str) -> None:
 
 
 def test_three_models() -> None:
-    assert ih.SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
-    assert ih.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert ih.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
+    assert ih.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
 
 
 def test_per_call_model_override() -> None:
     rec = Recorder()
     client = make_client(rec)
-    client.chat("m", model="gpt-oss-120b")
-    assert rec.requests[0]["body"]["model"] == "gpt-oss-120b"
+    client.chat("m", model="qwen3-vl-30b-a3b-fp8")
+    assert rec.requests[0]["body"]["model"] == "qwen3-vl-30b-a3b-fp8"
 
 
 def test_custom_base_url() -> None:
@@ -492,7 +492,7 @@ def test_redacted_receipt_helper() -> None:
     receipt = make_receipt()
     out = redacted_receipt(receipt)
     assert "signature" not in out and "public_key" not in out
-    assert out["model"] == "qwen3.8-27b-idna"
+    assert out["model"] == "qwen3-30b-a3b-fp8"
     assert canonical_payload_path("zz") is None
 
 

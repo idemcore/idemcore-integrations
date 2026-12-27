@@ -120,7 +120,7 @@ def dump(obj: Any) -> str:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports():
-    assert il.__version__ == "0.1.0"
+    assert il.__version__ == "0.1.1"
     assert il.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert il.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert il.LANGFUSE_AVAILABLE is LANGFUSE_AVAILABLE

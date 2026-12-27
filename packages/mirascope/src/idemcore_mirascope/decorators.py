@@ -115,7 +115,7 @@ class IdemcoreCall(_DecoratorBase):
         chosen = client if client is not None else self._client
         if chosen is None:
             chosen = IdemcoreMirascopeClient(
-                model=self.model or "qwen3.8-27b-idna", **self._client_kwargs
+                model=self.model or "qwen3-30b-a3b-fp8", **self._client_kwargs
             )
             self._client = chosen
         if not isinstance(chosen, IdemcoreMirascopeClient):
@@ -163,7 +163,7 @@ class AsyncIdemcoreCall(_DecoratorBase):
             extra = dict(self._client_kwargs)
             if self._async_transport is not None:
                 extra["async_transport"] = self._async_transport
-            chosen = AsyncIdemcoreMirascopeClient(model=self.model or "qwen3.8-27b-idna", **extra)
+            chosen = AsyncIdemcoreMirascopeClient(model=self.model or "qwen3-30b-a3b-fp8", **extra)
             self._client = chosen
         if not isinstance(chosen, AsyncIdemcoreMirascopeClient):
             raise IdemcoreConfigError("@async_idemcore_call needs an AsyncIdemcoreMirascopeClient.")

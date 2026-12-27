@@ -129,9 +129,9 @@ assert result.span["data"]["idemcore.input"] == "[redacted]"
 
 | Model | Default |
 | --- | --- |
-| `qwen3.8-27b-idna` | yes |
-| `qwen3.6-35b-a3b-idna` | no |
-| `gpt-oss-120b` | no |
+| `qwen3-30b-a3b-fp8` | yes |
+| `qwen3-coder-30b-a3b-fp8` | no |
+| `qwen3-vl-30b-a3b-fp8` | no |
 
 ## Offline verification
 
