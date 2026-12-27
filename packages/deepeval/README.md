@@ -8,9 +8,9 @@ DeepEval judge model for [Idemcore](https://idemcore.net) deterministic inferenc
 - Implements `load_model()`, `get_model_name()`, `generate(prompt, schema=None)`, and `a_generate(prompt, schema=None)` over synchronous and asynchronous `httpx` clients.
 - Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` (greedy decoding), whatever temperature is passed at construction, in `extra_body`, or per call.
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Optional `system_prompt`, `max_tokens`, and `stop` sequences.
 - Optional pydantic `schema`: sends a JSON schema `response_format` and returns the parsed pydantic object, matching the structured judge pattern used by DeepEval metrics.
 - Optional `receipt_log_path`: appends a JSON line per request with the signed receipt, its `receipt_sha256`, and model metadata.
@@ -42,7 +42,7 @@ from deepeval.test_case import LLMTestCase
 from idemcore_deepeval import IdemcoreDeepEvalLLM
 
 judge = IdemcoreDeepEvalLLM(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     receipt_log_path="receipts.jsonl",
 )
 
@@ -72,7 +72,7 @@ class Verdict(BaseModel):
     reason: str
 
 
-llm = IdemcoreDeepEvalLLM(model="gpt-oss-120b")
+llm = IdemcoreDeepEvalLLM(model="qwen3-vl-30b-a3b-fp8")
 print(llm.generate("Summarise: receipts bind a request to its output."))
 
 verdict = llm.generate("Score this answer: ...", schema=Verdict)
@@ -85,7 +85,7 @@ Constructor options:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `model` | `qwen3.8-27b-idna` | Hosted model id. |
+| `model` | `qwen3-30b-a3b-fp8` | Hosted model id. |
 | `api_key` | `IDEMCORE_API_KEY` | Idemcore API key. |
 | `base_url` | `https://api.idemcore.net/v1` | API base URL (`IDEMCORE_BASE_URL` overrides the default). |
 | `system_prompt` | none | System message prepended to each request. |

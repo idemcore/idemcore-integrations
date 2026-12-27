@@ -55,7 +55,7 @@ const client = createIdemcorePortkeyClient({
   metadata: { team: "evals" },
 });
 
-const result = await client.chat("Hello", { model: "gpt-oss-120b" });
+const result = await client.chat("Hello", { model: "qwen3-vl-30b-a3b-fp8" });
 console.log(result.content, result.feedback);
 ```
 
@@ -110,9 +110,9 @@ User-supplied metadata is sanitized: keys whose names look secret (`token`, `sec
 
 ## Supported hosted models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

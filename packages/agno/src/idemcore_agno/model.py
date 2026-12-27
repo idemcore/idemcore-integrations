@@ -19,11 +19,11 @@ from pydantic import BaseModel
 from .receipts import ReceiptEntry, ReceiptLedger, extract_receipt
 
 DEFAULT_BASE_URL = "https://api.idemcore.net/v1"
-DEFAULT_MODEL = "qwen3.8-27b-idna"
+DEFAULT_MODEL = "qwen3-30b-a3b-fp8"
 SUPPORTED_MODELS: tuple[str, ...] = (
-    "qwen3.8-27b-idna",
-    "qwen3.6-35b-a3b-idna",
-    "gpt-oss-120b",
+    "qwen3-30b-a3b-fp8",
+    "qwen3-coder-30b-a3b-fp8",
+    "qwen3-vl-30b-a3b-fp8",
 )
 IDEMCORE_ENV_KEY = "IDEMCORE_API_KEY"
 IDEMCORE_ENV_BASE_URL = "IDEMCORE_BASE_URL"

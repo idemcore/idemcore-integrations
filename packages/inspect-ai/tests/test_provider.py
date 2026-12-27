@@ -155,20 +155,20 @@ def test_entry_point_discovery_via_get_model():
         "import sys\n"
         "from inspect_ai.model import get_model\n"
         "assert 'idemcore_inspect_ai' not in sys.modules\n"
-        "m = get_model('idemcore/qwen3.8-27b-idna', memoize=False)\n"
+        "m = get_model('idemcore/qwen3-30b-a3b-fp8', memoize=False)\n"
         "print(type(m.api).__module__ + '.' + type(m.api).__name__, m.api.model_name)\n"
     )
     env = dict(os.environ, IDEMCORE_API_KEY=TEST_KEY)
     proc = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True
     )
-    assert proc.stdout.strip() == "idemcore_inspect_ai.provider.IdemcoreAPI qwen3.8-27b-idna"
+    assert proc.stdout.strip() == "idemcore_inspect_ai.provider.IdemcoreAPI qwen3-30b-a3b-fp8"
 
 
 def test_get_model_resolves_provider_and_ledger():
-    model = get_model("idemcore/gpt-oss-120b", api_key=TEST_KEY, memoize=False)
+    model = get_model("idemcore/qwen3-vl-30b-a3b-fp8", api_key=TEST_KEY, memoize=False)
     assert type(model.api).__name__ == "IdemcoreAPI"
-    assert model.api.model_name == "gpt-oss-120b"
+    assert model.api.model_name == "qwen3-vl-30b-a3b-fp8"
     assert isinstance(model.api.ledger, ReceiptLedger)
 
 
@@ -377,7 +377,7 @@ def test_reasoning_content_is_kept():
     data = _completion(content="answer")
     data["choices"][0]["message"]["reasoning_content"] = "thinking"
     rec = Recorder([httpx.Response(200, json=data)])
-    out = _run(_provider(rec, "gpt-oss-120b"))
+    out = _run(_provider(rec, "qwen3-vl-30b-a3b-fp8"))
     content = out.choices[0].message.content
     assert isinstance(content, list)
     assert content[0].type == "reasoning"

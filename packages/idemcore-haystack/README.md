@@ -8,9 +8,9 @@ receipt in `ChatMessage.meta["idemcore_receipt"]`.
 
 All three live hosted models are supported:
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Install
 
@@ -32,7 +32,7 @@ from haystack.dataclasses import ChatMessage
 from idemcore_haystack import IdemcoreChatGenerator, verify_haystack_receipt
 
 generator = IdemcoreChatGenerator(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     api_base_url="https://api.idemcore.net/v1",
     generation_kwargs={"max_tokens": 128},
 )
@@ -60,7 +60,7 @@ To automatically verify receipts on every `run()` call and raise
 
 ```python
 generator = IdemcoreChatGenerator(
-    model="gpt-oss-120b",
+    model="qwen3-vl-30b-a3b-fp8",
     verify_receipts=True,
 )
 ```

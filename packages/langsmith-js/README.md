@@ -4,7 +4,7 @@ LangSmith tracing, run metadata, and feedback evaluation integration for Idemcor
 
 - Calls `https://api.idemcore.net/v1/chat/completions` with the built-in `fetch` (Node >= 18), with zero runtime dependencies.
 - `temperature: 0` is enforced on every request.
-- Hosted models: `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna`, `gpt-oss-120b`.
+- Hosted models: `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`.
 - `ReceiptLedger`, optional JSONL `receiptLogPath`, offline Ed25519 + canonical SHA-256 `verifyReceipt()`.
 - Works with any duck-typed LangSmith JS `Client` (`createRun`, `updateRun`, `createFeedback`) or `RunTree` (`extra.metadata`, `attachments`); without one, a small built-in in-memory `FallbackLangsmithClient` keeps the same API.
 - Pairs with the Python package `idemcore-langsmith` and uses the same metadata keys, feedback key, and attachment format.
@@ -134,9 +134,9 @@ API keys, authorization headers, receipt signatures, public keys, and internal c
 
 | Model | Notes |
 | --- | --- |
-| `qwen3.8-27b-idna` | Default model |
-| `qwen3.6-35b-a3b-idna` | Supported |
-| `gpt-oss-120b` | Supported |
+| `qwen3-30b-a3b-fp8` | Default model |
+| `qwen3-coder-30b-a3b-fp8` | Supported |
+| `qwen3-vl-30b-a3b-fp8` | Supported |
 
 ## Development
 

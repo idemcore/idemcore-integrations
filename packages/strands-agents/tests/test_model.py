@@ -166,9 +166,9 @@ class City(BaseModel):
 def test_is_strands_model_and_defaults():
     model = IdemcoreModel(api_key=TEST_KEY)
     assert isinstance(model, Model)
-    assert model.get_config()["model_id"] == "qwen3.8-27b-idna"
+    assert model.get_config()["model_id"] == "qwen3-30b-a3b-fp8"
     assert model.get_config()["temperature"] == 0.0
-    assert SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert model.base_url == "https://api.idemcore.net/v1"
 
 

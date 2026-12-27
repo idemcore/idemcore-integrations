@@ -11,7 +11,7 @@ var USER_KEY_PROPERTY = 'idemcore.apiKey';
 var RECEIPT_RE = /^rcpt_[0-9a-f]{24}$/i;
 var SHARE_RE = /^rshare_[0-9a-f]{32}$/i;
 var LOGO_URL = 'https://idemcore.net/icon-512.png';
-var ASK_DEFAULT_MODEL = 'qwen3.8-27b-idna';
+var ASK_DEFAULT_MODEL = 'qwen3-30b-a3b-fp8';
 var ASK_MAX_TOKENS = 512;
 var ASK_SELECTION_CAP = 2000;
 var ASK_FETCH_TIMEOUT_SEC = 28;
@@ -19,12 +19,12 @@ var ASK_CONSOLE_URL = 'https://console.idemcore.net/';
 var ASK_VERIFY_BASE = 'https://idemcore.net/r/';
 var ASK_SYSTEM = 'Write only the requested text for a Google Doc. Do not add a preamble, title, or explanation unless asked.';
 var ASK_MODELS = [
-  { id: 'qwen3.8-27b-idna', label: 'Qwen3.8 27B (recommended)', slow: false },
-  { id: 'qwen3.6-35b-a3b-idna', label: 'Qwen3.6 35B (may time out)', slow: true },
-  { id: 'gpt-oss-120b', label: 'gpt-oss-120b (often times out)', slow: true },
+  { id: 'qwen3-30b-a3b-fp8', label: 'Qwen3 30B-A3B (recommended)', slow: false },
+  { id: 'qwen3-coder-30b-a3b-fp8', label: 'Qwen3 Coder 30B-A3B', slow: true },
+  { id: 'qwen3-vl-30b-a3b-fp8', label: 'Qwen3 VL 30B-A3B', slow: true },
 ];
 // Retired model ids still sent by an already-open card; mapped to the default.
-var ASK_MODEL_ALIASES = { 'qwen2.5-7b-instruct-q4': 'qwen3.8-27b-idna' };
+var ASK_MODEL_ALIASES = { 'qwen2.5-7b-instruct-q4': 'qwen3-30b-a3b-fp8' };
 // Workspace add-on actions are cut off at 30 s; everything (waits, retries, share, insert) must finish within this.
 var ASK_ACTION_BUDGET_SEC = 26;
 // Time kept back after a retry starts: a warm short answer (~6-8 s) plus the share call (~2 s).
@@ -36,7 +36,7 @@ var ASK_RETRY_DEFAULT_WAIT_SEC = 5;
 // Upper bound on chat attempts in one click (first call + retries).
 var ASK_MAX_ATTEMPTS = 4;
 var ASK_WARMING_MESSAGE = 'The model is warming up. Wait about 30 seconds, then choose Ask and insert again. Nothing was billed.';
-var ASK_UNAVAILABLE_MESSAGE = 'This model is unavailable right now. Choose Qwen3.8 27B and try again.';
+var ASK_UNAVAILABLE_MESSAGE = 'This model is unavailable right now. Choose Qwen3 30B-A3B and try again.';
 
 
 var API_KEY_RE = /^(?:ick_|idc_live_)[A-Za-z0-9_-]{43}$/;
@@ -413,7 +413,7 @@ function askAndInsert_(e) {
     'Receipt: ' + parsed.receiptId,
   ];
   if (parsed.model) noticeLines.push('Model: ' + parsed.model);
-  if (resolved.remappedFrom) noticeLines.push('Qwen2.5 7B is retired in Docs, so Qwen3.8 27B was used.');
+  if (resolved.remappedFrom) noticeLines.push('Qwen2.5 7B is retired in Docs, so Qwen3 30B-A3B was used.');
   if (verifyUrl) noticeLines.push('Verify: ' + verifyUrl);
   else if (shareError) noticeLines.push('A public verify link could not be created. The receipt id is in the stamp.');
   if (truncated) noticeLines.push('The selected context was shortened to ' + ASK_SELECTION_CAP + ' characters.');
@@ -488,7 +488,7 @@ function isSlowAskModel_(modelId) {
 
 function timeoutWarning_(modelId) {
   if (!isSlowAskModel_(modelId)) return '';
-  return 'This model may not finish within the 30-second Docs limit. If it times out, try again or choose Qwen3.8 27B.';
+  return 'This model may not finish within the 30-second Docs limit. If it times out, try again or choose Qwen3 30B-A3B.';
 }
 
 function clipSelection_(text) {
@@ -554,7 +554,7 @@ function siteShareUrl_(shareId) {
 function friendlyAskError_(err) {
   var raw = String((err && err.message) || err || '');
   if (/time\s*out|timed out|Timeout/i.test(raw)) {
-    return 'The model did not answer in time. Try again, or choose Qwen3.8 27B.';
+    return 'The model did not answer in time. Try again, or choose Qwen3 30B-A3B.';
   }
   if (/service temporarily unavailable|temporarily unavailable|503/i.test(raw)) {
     return 'The model is temporarily unavailable. Try again in a moment.';

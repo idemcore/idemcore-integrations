@@ -28,7 +28,7 @@ async function createSignedR2Receipt(): Promise<{ receipt: Receipt; publicJwk: J
 
   const unsigned: Receipt = {
     tenant_id: "00000000-0000-0000-0000-000000000001",
-    model_id: "gpt-oss-120b",
+    model_id: "qwen3-vl-30b-a3b-fp8",
     weights_hash: "a".repeat(64),
     engine_version: "public",
     engine_build: "b".repeat(64),
@@ -65,8 +65,8 @@ async function createSignedR2Receipt(): Promise<{ receipt: Receipt; publicJwk: J
 
 describe("receipt helpers and Ed25519 verification", () => {
   it("computes a canonical, key-order-independent receipt_sha256", async () => {
-    const a = { receipt_id: "rcpt_1", model_id: "gpt-oss-120b", output_tokens: 5 };
-    const b = { output_tokens: 5, model_id: "gpt-oss-120b", receipt_id: "rcpt_1" };
+    const a = { receipt_id: "rcpt_1", model_id: "qwen3-vl-30b-a3b-fp8", output_tokens: 5 };
+    const b = { output_tokens: 5, model_id: "qwen3-vl-30b-a3b-fp8", receipt_id: "rcpt_1" };
 
     const shaA = await computeReceiptSha256(a);
     const shaB = await computeReceiptSha256(b);
@@ -87,7 +87,7 @@ describe("receipt helpers and Ed25519 verification", () => {
     const { receipt } = await createSignedR2Receipt();
     const meta = await buildProviderMetadata({
       id: "chatcmpl_1",
-      model: "gpt-oss-120b",
+      model: "qwen3-vl-30b-a3b-fp8",
       idemcore_receipt: receipt,
       idemcore_salt: "salt_val",
     });

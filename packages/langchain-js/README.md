@@ -17,7 +17,7 @@ import { ChatIdemcore } from "@idemcore/langchain";
 
 const llm = new ChatIdemcore({
   apiKey: process.env.IDEMCORE_API_KEY,
-  model: "qwen3.8-27b-idna", // default
+  model: "qwen3-30b-a3b-fp8", // default
 });
 
 const answer = await llm.invoke("Summarise the benefits of signed inference receipts.");
@@ -29,9 +29,9 @@ The API key can also come from the `IDEMCORE_API_KEY` environment variable. The 
 
 ### Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 Every request is sent with `temperature: 0`. A `temperature` value passed to the constructor or to a call is ignored.
 

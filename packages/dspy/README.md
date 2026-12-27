@@ -17,7 +17,7 @@ import dspy
 from idemcore_dspy import IdemcoreLM, verify_receipt
 
 lm = IdemcoreLM(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     api_key="ic_live_...",  # or set IDEMCORE_API_KEY
 )
 dspy.configure(lm=lm)
@@ -37,9 +37,9 @@ assert verification.ok
 
 ## Supported live models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Features
 

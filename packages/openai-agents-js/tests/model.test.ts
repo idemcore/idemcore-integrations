@@ -26,7 +26,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -44,7 +44,7 @@ function completion(
   return {
     id: "chatcmpl-1",
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [
       {
         index: 0,
@@ -93,7 +93,7 @@ function chunk(delta: Record<string, unknown>, extra: Record<string, unknown> = 
   return JSON.stringify({
     id: "chatcmpl-s1",
     object: "chat.completion.chunk",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [{ index: 0, delta, finish_reason: finish }],
     ...extra,
   });
@@ -127,7 +127,7 @@ describe("configuration", () => {
     const m = model(fetchImpl);
     await m.getResponse(request());
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer " + TEST_KEY);
     expect(calls[0]!.body.stream).toBe(false);
   });
@@ -157,7 +157,7 @@ describe("configuration", () => {
   });
 
   it("supports all three hosted models", async () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     for (const name of IDEMCORE_MODELS) {
       const { calls, fetchImpl } = jsonFetch([{ body: completion() }]);
       await model(fetchImpl, { model: name }).getResponse(request());
@@ -167,8 +167,8 @@ describe("configuration", () => {
 
   it("strips the idemcore/ prefix from model names", async () => {
     const { calls, fetchImpl } = jsonFetch([{ body: completion() }]);
-    await model(fetchImpl, { model: "idemcore/gpt-oss-120b" }).getResponse(request());
-    expect(calls[0]!.body.model).toBe("gpt-oss-120b");
+    await model(fetchImpl, { model: "idemcore/qwen3-vl-30b-a3b-fp8" }).getResponse(request());
+    expect(calls[0]!.body.model).toBe("qwen3-vl-30b-a3b-fp8");
   });
 
   it("fails clearly when no API key is available", async () => {
@@ -330,7 +330,7 @@ describe("getResponse", () => {
     expect(res.usage.inputTokens).toBe(11);
     expect(res.usage.outputTokens).toBe(7);
     expect(res.usage.totalTokens).toBe(18);
-    expect(res.providerData?.model).toBe("qwen3.8-27b-idna");
+    expect(res.providerData?.model).toBe("qwen3-30b-a3b-fp8");
     expect(res.providerData?.finish_reason).toBe("stop");
   });
 
@@ -484,26 +484,26 @@ describe("IdemcoreModelProvider", () => {
     const { calls, fetchImpl } = jsonFetch([{ body: completion("Hello", { idemcore_receipt: receipt }) }]);
     const provider = new IdemcoreModelProvider({ apiKey: TEST_KEY, fetch: fetchImpl });
     const a = provider.getModel();
-    expect(a.model).toBe("qwen3.8-27b-idna");
-    const b = provider.getModel("idemcore/gpt-oss-120b");
-    expect(b.model).toBe("gpt-oss-120b");
-    expect(provider.getModel("gpt-oss-120b")).toBe(b);
+    expect(a.model).toBe("qwen3-30b-a3b-fp8");
+    const b = provider.getModel("idemcore/qwen3-vl-30b-a3b-fp8");
+    expect(b.model).toBe("qwen3-vl-30b-a3b-fp8");
+    expect(provider.getModel("qwen3-vl-30b-a3b-fp8")).toBe(b);
     expect(a.receiptLedger).toBe(provider.receiptLedger);
     await a.getResponse(request());
     await b.getResponse(request());
-    expect(calls.map((c) => c.body.model)).toEqual(["qwen3.8-27b-idna", "gpt-oss-120b"]);
+    expect(calls.map((c) => c.body.model)).toEqual(["qwen3-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     expect(provider.receipts).toHaveLength(2);
     expect(a.receipts).toHaveLength(2);
     expect(provider.lastReceipt).toEqual(receipt);
-    expect(provider.lastReceiptEntry?.model).toBe("qwen3.8-27b-idna");
+    expect(provider.lastReceiptEntry?.model).toBe("qwen3-30b-a3b-fp8");
     expect(provider.receiptEntries).toHaveLength(2);
     provider.clearReceipts();
     expect(b.receipts).toHaveLength(0);
   });
 
   it("honours defaultModel", () => {
-    const provider = new IdemcoreModelProvider({ apiKey: TEST_KEY, defaultModel: "qwen3.6-35b-a3b-idna" });
-    expect(provider.getModel().model).toBe("qwen3.6-35b-a3b-idna");
+    const provider = new IdemcoreModelProvider({ apiKey: TEST_KEY, defaultModel: "qwen3-coder-30b-a3b-fp8" });
+    expect(provider.getModel().model).toBe("qwen3-coder-30b-a3b-fp8");
   });
 
   it("uses a supplied ledger", () => {
@@ -579,7 +579,7 @@ describe("Agents SDK integration", () => {
       "[DONE]",
     ]);
     const provider = new IdemcoreModelProvider({ apiKey: TEST_KEY, fetch: fetchImpl });
-    const agent = new Agent({ name: "streamer", model: "idemcore/gpt-oss-120b" });
+    const agent = new Agent({ name: "streamer", model: "idemcore/qwen3-vl-30b-a3b-fp8" });
     const result = await new Runner({ tracingDisabled: true, modelProvider: provider }).run(agent, "Hi", {
       stream: true,
     });
@@ -590,7 +590,7 @@ describe("Agents SDK integration", () => {
     await result.completed;
     expect(text).toBe("Streamed");
     expect(result.finalOutput).toBe("Streamed");
-    expect(calls[0]!.body.model).toBe("gpt-oss-120b");
+    expect(calls[0]!.body.model).toBe("qwen3-vl-30b-a3b-fp8");
     expect(calls[0]!.body.stream).toBe(true);
     expect(provider.receipts).toHaveLength(1);
     const last = result.rawResponses[result.rawResponses.length - 1]!;

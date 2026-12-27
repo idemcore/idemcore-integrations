@@ -9,7 +9,7 @@ import {
 import { ReceiptLedger, type IdemcoreReceipt, type ReceiptEntry } from "./receipt.js";
 
 export interface IdemcoreModelProviderOptions extends Omit<IdemcoreModelOptions, "model" | "receiptLedger"> {
-  /** Model used when getModel() is called without a name. Defaults to qwen3.8-27b-idna. */
+  /** Model used when getModel() is called without a name. Defaults to qwen3-30b-a3b-fp8. */
   defaultModel?: string;
   /** Ledger shared by every model created by this provider. A new ledger is created when omitted. */
   receiptLedger?: ReceiptLedger;
@@ -18,7 +18,7 @@ export interface IdemcoreModelProviderOptions extends Omit<IdemcoreModelOptions,
 /**
  * OpenAI Agents SDK `ModelProvider` that creates {@link IdemcoreModel} instances sharing one
  * {@link ReceiptLedger}. Register it with `setDefaultModelProvider()` to resolve model names
- * such as "idemcore/qwen3.8-27b-idna".
+ * such as "idemcore/qwen3-30b-a3b-fp8".
  */
 export class IdemcoreModelProvider implements ModelProvider {
   readonly receiptLedger: ReceiptLedger;

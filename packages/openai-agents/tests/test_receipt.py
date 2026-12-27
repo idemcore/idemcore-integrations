@@ -32,7 +32,7 @@ def _make_signed_receipt(
     unsigned: dict[str, Any] = {
         "receipt_id": receipt_id,
         "receipt_version": "r1",
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "key_id": "idemcore-test-k1",
         "output_sha256": "a" * 64,
     }
@@ -144,7 +144,7 @@ def test_receipt_ledger_thread_safety() -> None:
             rcpt = {"receipt_id": f"rcpt_{tid}_{i}", "receipt_version": "r1"}
             fields = extract_receipt_fields({"idemcore": {"receipt": rcpt}})
             ledger.record(
-                model="qwen3.8-27b-idna",
+                model="qwen3-30b-a3b-fp8",
                 response_id=f"resp_{tid}_{i}",
                 fields=fields,
             )

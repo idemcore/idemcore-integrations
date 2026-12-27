@@ -29,7 +29,7 @@ def _signed_receipt(
     payload = {
         "receipt_version": "r1",
         "receipt_id": "rcpt_verify_42",
-        "model_id": "qwen3.8-27b-idna",
+        "model_id": "qwen3-30b-a3b-fp8",
         "key_id": key_id,
         "privacy": "private",
     }

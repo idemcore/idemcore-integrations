@@ -5,7 +5,7 @@ offline-verifiable receipts attached to every eval result.
 
 - Calls \`https://api.idemcore.net/v1/chat/completions\` (OpenAI-compatible).
 - Sends \`temperature: 0\` on every request.
-- Supports \`qwen3.8-27b-idna\` (default), \`qwen3.6-35b-a3b-idna\` and \`gpt-oss-120b\`.
+- Supports \`qwen3-30b-a3b-fp8\` (default), \`qwen3-coder-30b-a3b-fp8\` and \`qwen3-vl-30b-a3b-fp8\`.
 - Attaches the signed receipt and its canonical SHA-256 digest to
   \`metadata.idemcore_receipt\` of the Promptfoo provider response.
 - Records receipts in a \`ReceiptLedger\`, optionally appends them to a JSONL log, and ships a
@@ -35,7 +35,7 @@ providers:
 
 - id: '@idemcore/promptfoo'
   config:
-  model: qwen3.8-27b-idna
+  model: qwen3-30b-a3b-fp8
   maxTokens: 512
   receiptLogPath: ./receipts/receipts.jsonl
 
@@ -58,7 +58,7 @@ providers:
 
 - id: file://./dist/index.js
   config:
-  model: gpt-oss-120b
+  model: qwen3-vl-30b-a3b-fp8
   \`\`\`
 
 Run with \`npx promptfoo eval\`.
@@ -67,7 +67,7 @@ Run with \`npx promptfoo eval\`.
 
 | Option             | Description                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------- |
-| \`model\`          | Model identifier. Defaults to \`qwen3.8-27b-idna\`. An \`idemcore/\` prefix is accepted. |
+| \`model\`          | Model identifier. Defaults to \`qwen3-30b-a3b-fp8\`. An \`idemcore/\` prefix is accepted. |
 | \`apiKey\`         | API key. Defaults to \`IDEMCORE_API_KEY\`.                                               |
 | \`baseUrl\`        | API base URL. Defaults to \`IDEMCORE_BASE_URL\` or \`https://api.idemcore.net/v1\`.      |
 | \`systemPrompt\`   | System message prepended to every prompt.                                                |
@@ -113,7 +113,7 @@ response headers). Every receipt is also recorded in the provider's \`ReceiptLed
 \`\`\`ts
 import { IdemcoreProvider } from "@idemcore/promptfoo";
 
-const provider = new IdemcoreProvider({ config: { model: "qwen3.8-27b-idna" } });
+const provider = new IdemcoreProvider({ config: { model: "qwen3-30b-a3b-fp8" } });
 await provider.callApi("Hello");
 provider.lastReceipt;
 provider.lastReceiptEntry;

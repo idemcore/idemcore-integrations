@@ -28,7 +28,7 @@ tracer.init({ llmobs: { mlApp: "my-app" } });
 
 const client = createIdemcoreDatadogClient({
   // apiKey defaults to IDEMCORE_API_KEY
-  model: "qwen3.8-27b-idna",
+  model: "qwen3-30b-a3b-fp8",
   llmobs: tracer.llmobs, // duck-typed dd-trace LLM Observability
   mlApp: "my-app",
 });
@@ -129,9 +129,9 @@ Every request is sent with `temperature: 0`. A non-zero temperature is rejected.
 
 ## Supported hosted models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Development
 

@@ -50,7 +50,7 @@ HAS_SDK = _has("opentelemetry.sdk")
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -153,7 +153,7 @@ def test_backend_matches_environment() -> None:
 def test_defaults_and_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("IDEMCORE_BASE_URL", raising=False)
     client = make_client(Recorder())
-    assert client.model == "qwen3.8-27b-idna"
+    assert client.model == "qwen3-30b-a3b-fp8"
     assert client.endpoint == "https://api.idemcore.net/v1/chat/completions"
     assert client.temperature == 0.0
 
@@ -206,7 +206,7 @@ def test_chat_emits_openinference_and_receipt_attributes() -> None:
     a = span.attributes
     assert a["openinference.span.kind"] == "LLM"
     assert a["llm.provider"] == "idemcore"
-    assert a["llm.model_name"] == "qwen3.8-27b-idna"
+    assert a["llm.model_name"] == "qwen3-30b-a3b-fp8"
     params = json.loads(a["llm.invocation_parameters"])
     assert params["temperature"] == 0.0
     assert params["max_tokens"] == 16
@@ -253,7 +253,7 @@ def test_record_content_disabled() -> None:
     a = one_span(client).attributes
     assert "input.value" not in a
     assert "output.value" not in a
-    assert a["llm.model_name"] == "qwen3.8-27b-idna"
+    assert a["llm.model_name"] == "qwen3-30b-a3b-fp8"
 
 
 def test_temperature_always_zero() -> None:
@@ -265,7 +265,7 @@ def test_temperature_always_zero() -> None:
     assert params["temperature"] == 0.0
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models(model: str) -> None:
     rec = Recorder()
     client = make_client(rec, model=model)
@@ -278,9 +278,9 @@ def test_all_models(model: str) -> None:
 def test_per_call_model_stop_and_max_tokens() -> None:
     rec = Recorder()
     client = make_client(rec)
-    client.chat("hi", model="gpt-oss-120b", stop="END", max_tokens=8)
+    client.chat("hi", model="qwen3-vl-30b-a3b-fp8", stop="END", max_tokens=8)
     body = rec.requests[0]["body"]
-    assert body["model"] == "gpt-oss-120b"
+    assert body["model"] == "qwen3-vl-30b-a3b-fp8"
     assert body["stop"] == ["END"]
     assert body["max_tokens"] == 8
 
@@ -624,11 +624,11 @@ def test_record_receipt_on_phoenix_span_explicit_span() -> None:
     out = record_receipt_on_phoenix_span(
         span,
         make_receipt(),
-        request={"model": "gpt-oss-120b", "messages": [{"role": "user", "content": "q"}]},
+        request={"model": "qwen3-vl-30b-a3b-fp8", "messages": [{"role": "user", "content": "q"}]},
         annotation_sink=sink,
     )
     assert out.valid and out.score == 1.0
-    assert span.attributes["llm.model_name"] == "gpt-oss-120b"
+    assert span.attributes["llm.model_name"] == "qwen3-vl-30b-a3b-fp8"
     assert span.attributes["idemcore.receipt.verified"] is True
     assert sink[0]["annotation.score"] == 1.0
     span.end()
@@ -720,7 +720,7 @@ def test_sdk_in_memory_exporter_spans_events_and_annotations() -> None:
     a = dict(ok.attributes or {})
     assert a["openinference.span.kind"] == "LLM"
     assert a["llm.provider"] == "idemcore"
-    assert a["llm.model_name"] == "qwen3.8-27b-idna"
+    assert a["llm.model_name"] == "qwen3-30b-a3b-fp8"
     assert json.loads(a["llm.invocation_parameters"])["temperature"] == 0.0
     assert a["llm.token_count.total"] == 5
     assert a["idemcore.receipt.verified"] is True

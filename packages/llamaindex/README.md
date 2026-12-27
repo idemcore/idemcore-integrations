@@ -23,7 +23,7 @@ Set `IDEMCORE_API_KEY` in your environment (or pass `api_key="..."` to `Idemcore
 ```python
 from idemcore_llamaindex import IdemcoreLLM, verify_receipt
 
-llm = IdemcoreLLM(model="qwen3.8-27b-idna")
+llm = IdemcoreLLM(model="qwen3-30b-a3b-fp8")
 response = llm.complete("Summarize the purpose of a cryptographic receipt.")
 
 print(response.text)
@@ -38,7 +38,7 @@ print("Last receipt:", llm.last_receipt)
 from llama_index.core.llms import ChatMessage, MessageRole
 from idemcore_llamaindex import IdemcoreLLM
 
-llm = IdemcoreLLM(model="gpt-oss-120b")
+llm = IdemcoreLLM(model="qwen3-vl-30b-a3b-fp8")
 reply = llm.chat(
     [
         ChatMessage(role=MessageRole.SYSTEM, content="Answer concisely."),
@@ -55,7 +55,7 @@ print(reply.additional_kwargs["idemcore_receipt"])
 ```python
 from idemcore_llamaindex import IdemcoreLLM
 
-llm = IdemcoreLLM(model="qwen3.6-35b-a3b-idna")
+llm = IdemcoreLLM(model="qwen3-coder-30b-a3b-fp8")
 for chunk in llm.stream_complete("Count from 1 to 3."):
     print(chunk.delta, end="", flush=True)
 
@@ -80,9 +80,9 @@ You can also pass a `keys` mapping (`{key_id: public_key}` or a JWKS-style dict 
 
 ## Supported Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 Idemcore uses greedy decoding; `temperature` must be `0` or omitted, and sampling parameters such as `top_p != 1`, `top_k`, `presence_penalty`, `frequency_penalty`, and `n != 1` are rejected client-side.
 

@@ -35,17 +35,17 @@ from .receipt import ReceiptEntry, ReceiptLedger, extract_receipt_fields
 from .sse import aiter_sse_json
 
 DEFAULT_BASE_URL = "https://api.idemcore.net/v1"
-DEFAULT_MODEL = "qwen3.8-27b-idna"
+DEFAULT_MODEL = "qwen3-30b-a3b-fp8"
 SUPPORTED_MODELS: tuple[str, ...] = (
-    "qwen3.8-27b-idna",
-    "qwen3.6-35b-a3b-idna",
-    "gpt-oss-120b",
+    "qwen3-30b-a3b-fp8",
+    "qwen3-coder-30b-a3b-fp8",
+    "qwen3-vl-30b-a3b-fp8",
 )
 MODEL_CONTEXT_WINDOWS: Mapping[str, int] = MappingProxyType(
     {
-        "qwen3.8-27b-idna": 131072,
-        "qwen3.6-35b-a3b-idna": 131072,
-        "gpt-oss-120b": 131072,
+        "qwen3-30b-a3b-fp8": 131072,
+        "qwen3-coder-30b-a3b-fp8": 131072,
+        "qwen3-vl-30b-a3b-fp8": 131072,
     }
 )
 DEFAULT_CONTEXT_WINDOW = 131072

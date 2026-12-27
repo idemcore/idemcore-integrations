@@ -4,12 +4,12 @@ Inspect AI (`inspect-ai`) `ModelAPI` provider for [Idemcore](https://idemcore.ne
 
 ## Features
 
-- Implements the Inspect AI `ModelAPI` interface and registers it under the provider name `idemcore` through the `inspect_ai` entry-point group, so `inspect eval <task> --model idemcore/qwen3.8-27b-idna` and `get_model("idemcore/qwen3.8-27b-idna")` resolve the provider without a manual import.
+- Implements the Inspect AI `ModelAPI` interface and registers it under the provider name `idemcore` through the `inspect_ai` entry-point group, so `inspect eval <task> --model idemcore/qwen3-30b-a3b-fp8` and `get_model("idemcore/qwen3-30b-a3b-fp8")` resolve the provider without a manual import.
 - Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced (greedy decoding), whatever `GenerateConfig` or model argument is supplied.
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Maps Inspect system, user, assistant and tool messages (including text and image content), `ToolInfo` definitions, `ToolChoice`, assistant tool calls, stop reasons and token usage (`ModelUsage`).
 - Attaches the signed Idemcore receipt and its `receipt_sha256` to `ModelOutput.metadata["idemcore_receipt"]` when the response carries a receipt.
 - Records receipts in a thread-safe `ReceiptLedger` (`model.api.last_receipt`, `model.api.last_receipt_entry`, `model.api.receipts`, `model.api.receipt_entries`, `model.api.clear_receipts()`).
@@ -32,7 +32,7 @@ export IDEMCORE_API_KEY=...
 Run an evaluation with the Inspect CLI:
 
 ```bash
-inspect eval my_task.py --model idemcore/qwen3.8-27b-idna
+inspect eval my_task.py --model idemcore/qwen3-30b-a3b-fp8
 ```
 
 Or call the model from Python:
@@ -44,7 +44,7 @@ from inspect_ai.model import get_model
 
 from idemcore_inspect_ai import verify_receipt
 
-model = get_model("idemcore/qwen3.8-27b-idna")
+model = get_model("idemcore/qwen3-30b-a3b-fp8")
 output = asyncio.run(model.generate("Say hello."))
 print(output.completion)
 

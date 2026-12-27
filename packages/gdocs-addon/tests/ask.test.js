@@ -10,7 +10,7 @@ const code = readFileSync(join(root, "Code.gs"), "utf8");
 const manifest = JSON.parse(readFileSync(join(root, "appsscript.json"), "utf8"));
 
 test("default model, token cap, and selection cap match the approved plan", () => {
-  assert.equal(ask.ASK_DEFAULT_MODEL, "qwen3.8-27b-idna");
+  assert.equal(ask.ASK_DEFAULT_MODEL, "qwen3-30b-a3b-fp8");
   assert.equal(ask.ASK_MAX_TOKENS, 512);
   assert.equal(ask.ASK_SELECTION_CAP, 2000);
   assert.equal(ask.ASK_FETCH_TIMEOUT_SEC, 28);
@@ -50,31 +50,31 @@ test("clipSelection caps context and flags truncation", () => {
   assert.equal(long.text.length, ask.ASK_SELECTION_CAP);
 });
 
-test("slow models get a timeout warning; the default 27B model does not", () => {
+test("slow models get a timeout warning; the default model does not", () => {
   assert.equal(ask.isSlowAskModel(ask.ASK_DEFAULT_MODEL), false);
   assert.equal(ask.timeoutWarning(ask.ASK_DEFAULT_MODEL), "");
-  assert.equal(ask.isSlowAskModel("qwen3.6-35b-a3b-idna"), true);
-  assert.equal(ask.isSlowAskModel("gpt-oss-120b"), true);
-  assert.match(ask.timeoutWarning("gpt-oss-120b"), /30-second Docs limit/);
-  assert.doesNotMatch(ask.timeoutWarning("gpt-oss-120b"), /Qwen2\.5 7B/);
+  assert.equal(ask.isSlowAskModel("qwen3-coder-30b-a3b-fp8"), true);
+  assert.equal(ask.isSlowAskModel("qwen3-vl-30b-a3b-fp8"), true);
+  assert.match(ask.timeoutWarning("qwen3-vl-30b-a3b-fp8"), /30-second Docs limit/);
+  assert.doesNotMatch(ask.timeoutWarning("qwen3-vl-30b-a3b-fp8"), /Qwen2\.5 7B/);
   assert.equal(ask.isAllowedAskModel("not-a-model"), false);
   assert.equal(ask.chatRequestBody("not-a-model", []).model, ask.ASK_DEFAULT_MODEL);
   assert.equal(ask.chatRequestBody(ask.ASK_DEFAULT_MODEL, []).privacy, "hash_only");
   assert.equal(ask.chatRequestBody(ask.ASK_DEFAULT_MODEL, []).max_tokens, 512);
 });
 
-test("the retired 7B model is no longer offered and is mapped to 27B", () => {
+test("the retired 7B model is no longer offered and is mapped to the default model", () => {
   assert.equal(ask.ASK_MODELS.some((m) => m.id === "qwen2.5-7b-instruct-q4"), false);
   assert.equal(ask.isAllowedAskModel("qwen2.5-7b-instruct-q4"), false);
   assert.deepEqual(ask.resolveAskModel("qwen2.5-7b-instruct-q4"), {
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     remappedFrom: "qwen2.5-7b-instruct-q4",
   });
-  assert.deepEqual(ask.resolveAskModel(""), { model: "qwen3.8-27b-idna", remappedFrom: "" });
-  assert.deepEqual(ask.resolveAskModel("gpt-oss-120b"), { model: "gpt-oss-120b", remappedFrom: "" });
-  assert.equal(ask.chatRequestBody("qwen2.5-7b-instruct-q4", []).model, "qwen3.8-27b-idna");
+  assert.deepEqual(ask.resolveAskModel(""), { model: "qwen3-30b-a3b-fp8", remappedFrom: "" });
+  assert.deepEqual(ask.resolveAskModel("qwen3-vl-30b-a3b-fp8"), { model: "qwen3-vl-30b-a3b-fp8", remappedFrom: "" });
+  assert.equal(ask.chatRequestBody("qwen2.5-7b-instruct-q4", []).model, "qwen3-30b-a3b-fp8");
   assert.doesNotMatch(code, /id: 'qwen2\.5-7b-instruct-q4'/);
-  assert.match(code, /ASK_MODEL_ALIASES = \{ 'qwen2\.5-7b-instruct-q4': 'qwen3\.8-27b-idna' \}/);
+  assert.match(code, /ASK_MODEL_ALIASES = \{ 'qwen2\.5-7b-instruct-q4': 'qwen3-30b-a3b-fp8' \}/);
 });
 
 test("Retry-After parsing accepts seconds and HTTP dates", () => {
@@ -114,7 +114,7 @@ test("warm-up retries wait for Retry-After only when the answer still fits in th
   assert.match(ask.askUnavailableMessage("warming_up"), /warming up/);
   assert.match(ask.askUnavailableMessage("warming_up", 33), /about 35 seconds/);
   assert.match(ask.askUnavailableMessage("warming_up", 2), /about 5 seconds/);
-  assert.match(ask.askUnavailableMessage("model_unavailable", 300), /Qwen3\.8 27B/);
+  assert.match(ask.askUnavailableMessage("model_unavailable", 300), /Qwen3 30B-A3B/);
 });
 
 test("Code.gs mirrors the warm-up retry and model mapping", () => {
@@ -137,12 +137,12 @@ test("Code.gs mirrors the warm-up retry and model mapping", () => {
 test("parseChatCompletion reads the answer and receipt; parseShareResponse builds the site verify URL", () => {
   const shareId = "rshare_" + "ab".repeat(16);
   const parsed = ask.parseChatCompletion({
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [{ message: { role: "assistant", content: "Red, yellow and blue." } }],
     idemcore: {
       receipt: {
         receipt_id: "rcpt_0123456789abcdef01234567",
-        model: "qwen3.8-27b-idna",
+        model: "qwen3-30b-a3b-fp8",
         issued_at: "2026-11-26T00:00:00.000Z",
       },
     },

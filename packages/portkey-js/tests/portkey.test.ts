@@ -63,7 +63,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -76,7 +76,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -134,7 +134,7 @@ describe("package exports", () => {
   });
 
   it("lists the 3 hosted models", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 
   it("generates random trace ids", () => {
@@ -195,7 +195,7 @@ describe("direct mode (manual / async feedback recording)", () => {
     expect(calls[0]!.headers["x-portkey-api-key"]).toBeUndefined();
     expect(calls[0]!.headers["x-portkey-provider"]).toBeUndefined();
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(logger.entries).toHaveLength(1);
     const meta = logger.metadata[0]!;
     expect(meta["idemcore.receipt.present"]).toBe(true);
@@ -220,7 +220,7 @@ describe("direct mode (manual / async feedback recording)", () => {
     const c = new IdemcorePortkeyClient({ apiKey: TEST_KEY, fetch: fetchImpl, temperature: 0.9 });
     await c.chat([{ role: "user", content: "a" }], { extraBody: { top_p: 1, model: "ignored" } });
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(calls[0]!.body.top_p).toBe(1);
   });
 
@@ -233,8 +233,8 @@ describe("direct mode (manual / async feedback recording)", () => {
     }
     const { calls, fetchImpl } = jsonFetch([{ body: completion("x") }]);
     const c = new IdemcorePortkeyClient({ apiKey: TEST_KEY, fetch: fetchImpl });
-    await c.chat("hi", { model: "gpt-oss-120b" });
-    expect(calls[0]!.body.model).toBe("gpt-oss-120b");
+    await c.chat("hi", { model: "qwen3-vl-30b-a3b-fp8" });
+    expect(calls[0]!.body.model).toBe("qwen3-vl-30b-a3b-fp8");
     await expect(c.chat("hi", { model: "nope" })).rejects.toBeInstanceOf(IdemcoreConfigError);
   });
 
@@ -782,7 +782,7 @@ describe("ledger, JSONL log, and offline verification", () => {
   it("verifyReceipt fails for a tampered receipt and a missing receipt", () => {
     const { receipt } = makeSignedReceipt();
     expect(verifyReceipt(receipt).valid).toBe(true);
-    expect(verifyReceipt({ ...receipt, model: "gpt-oss-120b" }).valid).toBe(false);
+    expect(verifyReceipt({ ...receipt, model: "qwen3-vl-30b-a3b-fp8" }).valid).toBe(false);
     expect(verifyReceipt(null).reason).toBe("missing_receipt");
   });
 });

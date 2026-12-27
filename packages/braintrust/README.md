@@ -35,7 +35,7 @@ logger = braintrust.init_logger(project="idemcore-eval")
 
 with IdemcoreBraintrustClient(
     api_key=os.environ["IDEMCORE_API_KEY"],
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     logger=logger,
     public_key=os.environ.get("IDEMCORE_RECEIPT_PUBLIC_KEY"),
     strict_receipts=True,
@@ -63,7 +63,7 @@ outcome = record_receipt_in_braintrust(
     bt,
     receipt,
     public_key=public_key_bytes,
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     attach_receipt=True,
 )
 print(outcome.valid, outcome.scores, bt.all_records())
@@ -89,9 +89,9 @@ The raw signature and embedded public key are kept in the in-memory `ReceiptLedg
 
 ## Supported Hosted Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

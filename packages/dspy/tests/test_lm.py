@@ -83,11 +83,11 @@ def _chat_completion_body(
 
 def test_defaults_and_live_models() -> None:
     assert DEFAULT_API_BASE_URL == "https://api.idemcore.net/v1"
-    assert DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert set(LIVE_MODELS) == {
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     }
     for model_id in LIVE_MODELS:
         lm = IdemcoreLM(model=model_id, api_key="ic_test_key")
@@ -134,7 +134,7 @@ def test_dspy_predict_end_to_end_with_signed_receipt() -> None:
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     lm = IdemcoreLM(
-        model="qwen3.8-27b-idna",
+        model="qwen3-30b-a3b-fp8",
         api_key="ic_test_predict",
         http_client=client,
     )
@@ -145,7 +145,7 @@ def test_dspy_predict_end_to_end_with_signed_receipt() -> None:
 
     assert pred.answer == "Paris"
     assert len(captured_requests) == 1
-    assert captured_requests[0]["model"] == "qwen3.8-27b-idna"
+    assert captured_requests[0]["model"] == "qwen3-30b-a3b-fp8"
     assert captured_requests[0]["temperature"] == 0.0
     assert lm.last_receipt == receipt
     assert lm.last_receipt_entry is not None
@@ -161,7 +161,7 @@ def test_dspy_predict_end_to_end_with_signed_receipt() -> None:
 
 
 def test_direct_call_and_forward_helpers() -> None:
-    receipt, digest, _ = _signed_receipt("rcpt_fwd_01", model="gpt-oss-120b")
+    receipt, digest, _ = _signed_receipt("rcpt_fwd_01", model="qwen3-vl-30b-a3b-fp8")
     seen_payloads: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -170,14 +170,14 @@ def test_direct_call_and_forward_helpers() -> None:
             200,
             json=_chat_completion_body(
                 "Hello from Idemcore",
-                model="gpt-oss-120b",
+                model="qwen3-vl-30b-a3b-fp8",
                 receipt=receipt,
                 receipt_sha256=digest,
             ),
         )
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    with IdemcoreLM(model="gpt-oss-120b", api_key="ic_key", http_client=client) as lm:
+    with IdemcoreLM(model="qwen3-vl-30b-a3b-fp8", api_key="ic_key", http_client=client) as lm:
         outputs = lm("Say hello")
         assert outputs == ["Hello from Idemcore"]
 
@@ -202,17 +202,17 @@ def test_direct_call_and_forward_helpers() -> None:
 
 @pytest.mark.asyncio
 async def test_async_acall_and_aforward() -> None:
-    receipt, digest, pub_pem = _signed_receipt("rcpt_async_01", model="qwen3.6-35b-a3b-idna")
+    receipt, digest, pub_pem = _signed_receipt("rcpt_async_01", model="qwen3-coder-30b-a3b-fp8")
 
     async def handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content.decode("utf-8"))
         assert payload["temperature"] == 0.0
-        assert payload["model"] == "qwen3.6-35b-a3b-idna"
+        assert payload["model"] == "qwen3-coder-30b-a3b-fp8"
         return httpx.Response(
             200,
             json=_chat_completion_body(
                 "Async reply",
-                model="qwen3.6-35b-a3b-idna",
+                model="qwen3-coder-30b-a3b-fp8",
                 receipt=receipt,
                 receipt_sha256=digest,
                 response_id="chatcmpl-async-1",
@@ -221,7 +221,7 @@ async def test_async_acall_and_aforward() -> None:
 
     async_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     async with IdemcoreLM(
-        model="qwen3.6-35b-a3b-idna",
+        model="qwen3-coder-30b-a3b-fp8",
         api_key="ic_async_key",
         async_http_client=async_client,
     ) as lm:

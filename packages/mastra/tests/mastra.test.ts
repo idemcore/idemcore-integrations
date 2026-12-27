@@ -27,7 +27,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -40,7 +40,7 @@ function completion(content: string | null = "Hello", extra: Record<string, unkn
   return {
     id: "chatcmpl-1",
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [{ index: 0, message: { role: "assistant", content, ...message }, finish_reason: "stop" }],
     usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
     ...extra,
@@ -123,29 +123,29 @@ describe("factories and contract", () => {
     expect(createDefault).toBe(createIdemcoreMastraProvider);
   });
 
-  it("idemcoreModel defaults to qwen3.8-27b-idna and implements LanguageModelV1", () => {
+  it("idemcoreModel defaults to qwen3-30b-a3b-fp8 and implements LanguageModelV1", () => {
     const m: LanguageModelV1 = idemcoreModel();
     expect(m).toBeInstanceOf(IdemcoreMastraLanguageModel);
     expect(m.specificationVersion).toBe("v1");
     expect(m.provider).toBe("idemcore");
-    expect(m.modelId).toBe("qwen3.8-27b-idna");
+    expect(m.modelId).toBe("qwen3-30b-a3b-fp8");
     expect(m.defaultObjectGenerationMode).toBe("json");
   });
 
   it("provider is callable and exposes languageModel/chat", () => {
     const p = createIdemcoreMastraProvider();
-    expect(p().modelId).toBe("qwen3.8-27b-idna");
-    expect(p("gpt-oss-120b").modelId).toBe("gpt-oss-120b");
-    expect(p.languageModel("qwen3.6-35b-a3b-idna").modelId).toBe("qwen3.6-35b-a3b-idna");
-    expect(p.chat("idemcore/gpt-oss-120b").modelId).toBe("gpt-oss-120b");
+    expect(p().modelId).toBe("qwen3-30b-a3b-fp8");
+    expect(p("qwen3-vl-30b-a3b-fp8").modelId).toBe("qwen3-vl-30b-a3b-fp8");
+    expect(p.languageModel("qwen3-coder-30b-a3b-fp8").modelId).toBe("qwen3-coder-30b-a3b-fp8");
+    expect(p.chat("idemcore/qwen3-vl-30b-a3b-fp8").modelId).toBe("qwen3-vl-30b-a3b-fp8");
     expect(p.specificationVersion).toBe("v1");
   });
 
   it("can be passed where Mastra expects a model object", () => {
     // Minimal structural stand-in for Mastra's Agent constructor input.
     const makeAgent = (cfg: { name: string; model: LanguageModelV1 }) => cfg;
-    const agent = makeAgent({ name: "a", model: idemcoreModel("qwen3.8-27b-idna") });
-    expect(agent.model.modelId).toBe("qwen3.8-27b-idna");
+    const agent = makeAgent({ name: "a", model: idemcoreModel("qwen3-30b-a3b-fp8") });
+    expect(agent.model.modelId).toBe("qwen3-30b-a3b-fp8");
   });
 });
 
@@ -184,7 +184,7 @@ describe("doGenerate", () => {
     expect(calls[0]!.body.temperature).toBe(0);
     expect(res.warnings?.some((w) => w.type === "unsupported-setting" && w.setting === "temperature")).toBe(true);
     const p = createIdemcoreMastraProvider({ apiKey: TEST_KEY, fetch: fetchImpl, temperature: 2 });
-    await p("gpt-oss-120b", { temperature: 1 }).doGenerate({ ...userPrompt, temperature: 0.3 });
+    await p("qwen3-vl-30b-a3b-fp8", { temperature: 1 }).doGenerate({ ...userPrompt, temperature: 0.3 });
     expect(calls[1]!.body.temperature).toBe(0);
   });
 
@@ -341,7 +341,7 @@ describe("doGenerate", () => {
 
 describe("doStream", () => {
   const textChunks = [
-    { id: "chatcmpl-s", model: "qwen3.8-27b-idna", created: 1, choices: [{ index: 0, delta: { role: "assistant", content: "" } }] },
+    { id: "chatcmpl-s", model: "qwen3-30b-a3b-fp8", created: 1, choices: [{ index: 0, delta: { role: "assistant", content: "" } }] },
     { id: "chatcmpl-s", choices: [{ index: 0, delta: { content: "Hel" } }] },
     { id: "chatcmpl-s", choices: [{ index: 0, delta: { content: "lo" } }] },
     { id: "chatcmpl-s", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
@@ -413,15 +413,15 @@ describe("ledger and JSONL log", () => {
     const r2 = makeSignedReceipt({ request_id: "b" }).receipt;
     const { fetchImpl } = jsonFetch([{ body: completion("1", { idemcore_receipt: r1 }) }, { body: completion("2", { idemcore_receipt: r2 }) }]);
     const p = createIdemcoreMastraProvider({ apiKey: TEST_KEY, fetch: fetchImpl });
-    const a = p("qwen3.8-27b-idna");
-    const b = p.languageModel("gpt-oss-120b");
+    const a = p("qwen3-30b-a3b-fp8");
+    const b = p.languageModel("qwen3-vl-30b-a3b-fp8");
     await a.doGenerate(userPrompt);
     await b.doGenerate(userPrompt);
     expect(p.receipts).toHaveLength(2);
     expect(a.receipts).toHaveLength(2);
     expect(b.lastReceipt).toEqual(r2);
     expect(p.lastReceiptEntry?.receipt).toEqual(r2);
-    expect(p.receiptEntries.map((e) => e.model)).toEqual(["qwen3.8-27b-idna", "qwen3.8-27b-idna"]);
+    expect(p.receiptEntries.map((e) => e.model)).toEqual(["qwen3-30b-a3b-fp8", "qwen3-30b-a3b-fp8"]);
     expect(p.ledger).toBeInstanceOf(ReceiptLedger);
     b.clearReceipts();
     expect(p.receipts).toHaveLength(0);
@@ -439,7 +439,7 @@ describe("ledger and JSONL log", () => {
       const m = model(g.fetchImpl, { receiptLogPath: path });
       await m.doGenerate(userPrompt);
       const s = sseFetch([{ id: "s", choices: [{ delta: { content: "y" }, finish_reason: "stop" }], idemcore_receipt: receipt }]);
-      await collect((await model(s.fetchImpl, { receiptLogPath: path }, "gpt-oss-120b").doStream(userPrompt)).stream);
+      await collect((await model(s.fetchImpl, { receiptLogPath: path }, "qwen3-vl-30b-a3b-fp8").doStream(userPrompt)).stream);
       const lines = (await readFile(path, "utf8")).trim().split("\n").map((l) => JSON.parse(l));
       expect(lines).toHaveLength(2);
       expect(lines[0]).toMatchObject({ streamed: false, responseId: "chatcmpl-1", receipt });

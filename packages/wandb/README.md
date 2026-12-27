@@ -34,7 +34,7 @@ run = wandb.init(project="idemcore-eval", name="deterministic-run")
 
 with IdemcoreWandbClient(
     api_key=os.environ["IDEMCORE_API_KEY"],
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     run=run,
     public_key=os.environ.get("IDEMCORE_RECEIPT_PUBLIC_KEY"),
     strict_receipts=True,
@@ -62,7 +62,7 @@ outcome = record_receipt_in_wandb(
     receipt,
     public_key=public_key_bytes,
     step=1,
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     record_table=True,
     log_artifact=True,
 )
@@ -84,9 +84,9 @@ print(outcome.valid, wb.summary, wb.logs)
 
 ## Supported Hosted Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

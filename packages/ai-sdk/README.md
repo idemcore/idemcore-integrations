@@ -21,7 +21,7 @@ import { generateText } from "ai";
 import { idemcore, verifyReceipt } from "@idemcore/ai-sdk";
 
 const result = await generateText({
-  model: idemcore("gpt-oss-120b"),
+  model: idemcore("qwen3-vl-30b-a3b-fp8"),
   prompt: "Summarize what a signed inference receipt proves in two sentences.",
 });
 
@@ -38,9 +38,9 @@ if (receiptMeta) {
 
 ## Supported Models
 
-- `gpt-oss-120b`
-- `qwen3.6-35b-a3b-idna`
-- `qwen3.8-27b-idna`
+- `qwen3-vl-30b-a3b-fp8`
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-30b-a3b-fp8`
 
 Any custom model string accepted by your Idemcore endpoint can also be passed to `idemcore(modelId)`.
 
@@ -60,7 +60,7 @@ const provider = createIdemcore({
   },
 });
 
-const model = provider("qwen3.8-27b-idna");
+const model = provider("qwen3-30b-a3b-fp8");
 ```
 
 ## Streaming
@@ -72,7 +72,7 @@ import { streamText } from "ai";
 import { idemcore, verifyReceipt } from "@idemcore/ai-sdk";
 
 const stream = streamText({
-  model: idemcore("qwen3.6-35b-a3b-idna"),
+  model: idemcore("qwen3-coder-30b-a3b-fp8"),
   prompt: "List three properties of deterministic APIs.",
 });
 

@@ -65,7 +65,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     receipt_id: "rcpt_001",
     chain_digest: "c".repeat(64),
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -78,7 +78,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -240,10 +240,10 @@ describe("verifyReceipt", () => {
 });
 
 describe("client configuration", () => {
-  it("supports the three hosted models and defaults to qwen3.8-27b-idna", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+  it("supports the three hosted models and defaults to qwen3-30b-a3b-fp8", () => {
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     const c = createIdemcoreSentryClient({ apiKey: TEST_KEY, fetch: idemcoreFetch().fn });
-    expect(c.model).toBe("qwen3.8-27b-idna");
+    expect(c.model).toBe("qwen3-30b-a3b-fp8");
     for (const m of IDEMCORE_MODELS) {
       expect(new IdemcoreSentryClient({ apiKey: TEST_KEY, model: m, fetch: idemcoreFetch().fn }).model).toBe(m);
     }
@@ -271,14 +271,14 @@ describe("client configuration", () => {
     const { receipt } = makeSignedReceipt();
     const f = idemcoreFetch(receipt);
     const c = createIdemcoreSentryClient({ apiKey: TEST_KEY, fetch: f.fn });
-    const res = await c.chat([{ role: "user", content: "hello" }], { temperature: 0, model: "gpt-oss-120b" });
+    const res = await c.chat([{ role: "user", content: "hello" }], { temperature: 0, model: "qwen3-vl-30b-a3b-fp8" });
     expect(f.calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(f.calls[0]!.body.temperature).toBe(0);
     expect(f.calls[0]!.body.stream).toBe(false);
-    expect(f.calls[0]!.body.model).toBe("gpt-oss-120b");
+    expect(f.calls[0]!.body.model).toBe("qwen3-vl-30b-a3b-fp8");
     expect(f.calls[0]!.headers.authorization).toBe("Bearer " + TEST_KEY);
     expect(res.content).toBe("xin chao");
-    expect(res.requestModel).toBe("gpt-oss-120b");
+    expect(res.requestModel).toBe("qwen3-vl-30b-a3b-fp8");
   });
 
   it("reads the API key from IDEMCORE_API_KEY and requires one at call time", async () => {
@@ -352,12 +352,12 @@ describe("chat and Sentry GenAI spans", () => {
     const span = hub.lastSpan!;
     expect(span).toBeInstanceOf(FallbackSentrySpan);
     expect(span.op).toBe("gen_ai.chat");
-    expect(span.name).toBe("chat qwen3.8-27b-idna");
+    expect(span.name).toBe("chat qwen3-30b-a3b-fp8");
     expect(span.finished).toBe(true);
     expect(span.attributes["gen_ai.system"]).toBe("idemcore");
     expect(span.attributes["gen_ai.operation.name"]).toBe("chat");
-    expect(span.attributes["gen_ai.request.model"]).toBe("qwen3.8-27b-idna");
-    expect(span.attributes["gen_ai.response.model"]).toBe("qwen3.8-27b-idna");
+    expect(span.attributes["gen_ai.request.model"]).toBe("qwen3-30b-a3b-fp8");
+    expect(span.attributes["gen_ai.response.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(span.attributes["gen_ai.usage.input_tokens"]).toBe(11);
     expect(span.attributes["gen_ai.usage.output_tokens"]).toBe(7);
     expect(span.attributes["gen_ai.usage.total_tokens"]).toBe(18);
@@ -368,12 +368,12 @@ describe("chat and Sentry GenAI spans", () => {
     expect(span.attributes["idemcore.receipt.id"]).toBe("rcpt_001");
     expect(span.attributes["receipt_id"]).toBe("rcpt_001");
     expect(span.attributes["chain_digest"]).toBe("c".repeat(64));
-    expect(span.attributes["model"]).toBe("qwen3.8-27b-idna");
+    expect(span.attributes["model"]).toBe("qwen3-30b-a3b-fp8");
     expect(span.attributes["verified"]).toBe(true);
     expect(span.attributes["idemcore.receipt.reason"]).toBeUndefined();
     expect(span.status).toBe("ok");
     expect(span.tags["idemcore.receipt.verified"]).toBe("true");
-    expect(span.tags["idemcore.model"]).toBe("qwen3.8-27b-idna");
+    expect(span.tags["idemcore.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(span.tags["team"]).toBe("qa");
     expect(String(span.attributes["idemcore.input"])).toContain("hello");
     expect(String(span.attributes["idemcore.output"])).toContain("xin chao");

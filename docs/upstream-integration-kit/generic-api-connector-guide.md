@@ -34,7 +34,7 @@ keys start with `idc_live_`; older keys that start with `ick_` keep working.
 Project maintainers who need a key for review or CI can ask for a sandbox key,
 see [maintainer-sandbox-api-key.md](maintainer-sandbox-api-key.md).
 
-Hosted model ids include `qwen3.8-27b-idna` and `qwen3.6-35b-a3b-idna`.
+Hosted model ids include `qwen3-30b-a3b-fp8` and `qwen3-coder-30b-a3b-fp8`.
 `GET /v1/models` returns the current list for your key. If you omit `model`,
 the API default is used.
 
@@ -49,7 +49,7 @@ curl -s https://api.idemcore.net/v1/models \
 curl -s https://api.idemcore.net/v1/chat/completions \
   -H "Authorization: Bearer $IDEMCORE_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "qwen3.8-27b-idna", "max_tokens": 64,
+  -d '{"model": "qwen3-30b-a3b-fp8", "max_tokens": 64,
        "messages": [{"role": "user", "content": "Name the three primary colours."}]}' \
   -o resp.json
 
@@ -78,7 +78,7 @@ maintainer key from **dev@idemcore.net** when owner approval is given.
 | Auth | omit `Authorization`, or send a placeholder such as `Bearer idemcore_sandbox_demo` |
 | Live `ictk_` tokens | rejected with HTTP 400 |
 | Body limit | 16 KB; larger bodies return HTTP 413 |
-| Models | `GET /v1/models` returns `qwen3.8-27b-idna` and `qwen3.6-35b-a3b-idna` |
+| Models | `GET /v1/models` returns `qwen3-30b-a3b-fp8` and `qwen3-coder-30b-a3b-fp8` |
 
 `X-Sandbox-Scenario` on `POST /v1/chat/completions`: omitted or `ok` returns
 `200` with a signed receipt; `no_receipt` returns `200` without a receipt;
@@ -105,7 +105,7 @@ curl -sS https://sandbox.idemcore.net/v1/models
 curl -sS https://sandbox.idemcore.net/v1/chat/completions \
   -H "Authorization: Bearer idemcore_sandbox_demo" \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen3.8-27b-idna","messages":[{"role":"user","content":"Name the three primary colours."}]}'
+  -d '{"model":"qwen3-30b-a3b-fp8","messages":[{"role":"user","content":"Name the three primary colours."}]}'
 ```
 
 Every sandbox response includes `X-Idemcore-Sandbox: true` and
@@ -124,7 +124,7 @@ client = OpenAI(
 )
 
 completion = client.chat.completions.create(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     max_tokens=64,
     messages=[{"role": "user", "content": "Name the three primary colours."}],
 )
@@ -145,7 +145,7 @@ OpenAI-compatible chat endpoint:
 | Endpoint | `https://api.idemcore.net/v1/chat/completions` |
 | Authentication | bearer token: your Idemcore API key |
 | Request format | OpenAI chat completions (`model`, `messages`, `max_tokens`) |
-| Model | an id from `GET /v1/models`, for example `qwen3.8-27b-idna` |
+| Model | an id from `GET /v1/models`, for example `qwen3-30b-a3b-fp8` |
 | Answer text | `choices[0].message.content` |
 
 Copy-paste values for the toolkit's **Edit Custom Application Configuration**
@@ -165,7 +165,7 @@ Request Body (keep `{{prompt}}` where the evaluation prompt should be inserted):
 
 ```json
 {
-  "model": "qwen3.8-27b-idna",
+  "model": "qwen3-30b-a3b-fp8",
   "messages": [
     {
       "role": "user",
@@ -176,7 +176,7 @@ Request Body (keep `{{prompt}}` where the evaluation prompt should be inserted):
 ```
 
 To use another hosted model, replace `"model"` with its id, for example
-`qwen3.6-35b-a3b-idna`.
+`qwen3-coder-30b-a3b-fp8`.
 
 A generic API connector does not keep the signed receipt. Save the raw
 response JSON if you want to check receipts later (see

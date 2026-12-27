@@ -28,9 +28,9 @@ from .verify import verify_langchain_receipt
 
 DEFAULT_BASE_URL = "https://api.idemcore.net/v1"
 LIVE_MODELS: tuple[str, ...] = (
-    "qwen3.8-27b-idna",
-    "qwen3.6-35b-a3b-idna",
-    "gpt-oss-120b",
+    "qwen3-30b-a3b-fp8",
+    "qwen3-coder-30b-a3b-fp8",
+    "qwen3-vl-30b-a3b-fp8",
 )
 
 # Sampling keys the public SDK does not accept. A value of 0 or 1 that means

@@ -53,7 +53,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -66,7 +66,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -110,7 +110,7 @@ describe("package exports", () => {
   });
 
   it("lists the 3 hosted models", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 });
 
@@ -127,7 +127,7 @@ describe("IdemcoreBraintrustClient happy path", () => {
     expect(result.scoreValue).toBe(1.0);
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
 
     const span = lastSpan(bt);
     expect(span.name).toBe("idemcore.chat");
@@ -138,7 +138,7 @@ describe("IdemcoreBraintrustClient happy path", () => {
     expect(meta[KEY_RECEIPT_VERIFIED]).toBe(true);
     expect(meta[KEY_RECEIPT_KEY_ID]).toBe("ed25519-test-key");
     expect(meta[KEY_RECEIPT_REASON]).toBeUndefined();
-    expect(meta["idemcore.model"]).toBe("qwen3.8-27b-idna");
+    expect(meta["idemcore.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(meta["idemcore.temperature"]).toBe(0);
     expect((span.row.scores as unknown as Record<string, unknown>).idemcore_receipt_verified).toBe(1.0);
     expect(span.row.input).toEqual([{ role: "user", content: "Hi" }]);
@@ -156,7 +156,7 @@ describe("IdemcoreBraintrustClient happy path", () => {
     expect(r.receiptVerified).toBe(true);
   });
 
-  it.each(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])("supports model %s", async (model) => {
+  it.each(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])("supports model %s", async (model) => {
     const { fetchImpl, calls } = jsonFetch([{ body: completion("ok", null, "id", model) }]);
     const client = new IdemcoreBraintrustClient({ apiKey: TEST_KEY, fetch: fetchImpl, model });
     await client.chat("q", { temperature: 0 });
@@ -542,7 +542,7 @@ describe("ReceiptLedger, JSONL and offline verification", () => {
   it("records receipts in memory and verifies offline with Ed25519", () => {
     const { receipt, rawPub } = makeSignedReceipt();
     const ledger = new ReceiptLedger();
-    ledger.record(receipt, { responseId: "r1", model: "qwen3.8-27b-idna" });
+    ledger.record(receipt, { responseId: "r1", model: "qwen3-30b-a3b-fp8" });
     expect(ledger.size).toBe(1);
     expect(ledger.lastReceipt).toEqual(receipt);
     const ok = verifyReceipt(ledger.lastReceipt);

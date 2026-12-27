@@ -34,7 +34,7 @@ OTHER_KEY = Ed25519PrivateKey.generate()
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "output_sha256": f"{n:064x}",
         "public_key": PUB_B64,
@@ -95,8 +95,8 @@ def test_subclasses_bases_and_defaults():
     llm = make_llm(Recorder())
     assert isinstance(llm, DeepEvalLLMBase)
     assert llm.model is llm
-    assert llm.model_id == "qwen3.8-27b-idna"
-    assert llm.get_model_name() == "idemcore/qwen3.8-27b-idna"
+    assert llm.model_id == "qwen3-30b-a3b-fp8"
+    assert llm.get_model_name() == "idemcore/qwen3-30b-a3b-fp8"
     assert llm.temperature == 0.0
     assert llm.endpoint == "https://api.idemcore.net/v1/chat/completions"
 
@@ -167,7 +167,7 @@ def test_schema_parse_failure_raises():
         llm.generate("x", schema=Verdict)
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_three_models(model: str):
     rec = Recorder()
     llm = make_llm(rec, model=model)
@@ -313,7 +313,7 @@ def test_receipt_log_path(tmp_path):
     assert len(lines) == 2
     assert lines[0]["receipt"] == receipt
     assert lines[0]["receipt_sha256"] == compute_receipt_sha256(receipt)
-    assert lines[0]["model"] == "qwen3.8-27b-idna"
+    assert lines[0]["model"] == "qwen3-30b-a3b-fp8"
     assert [line["request_index"] for line in lines] == [0, 1]
 
 
@@ -521,7 +521,7 @@ def test_assert_valid_receipt_with_llm():
 def test_package_exports():
     assert ide.__version__ == "0.1.0"
     assert set(ide.SUPPORTED_MODELS) == {
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     }

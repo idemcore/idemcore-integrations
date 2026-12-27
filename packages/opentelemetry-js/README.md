@@ -4,7 +4,7 @@ OpenTelemetry instrumentation for [Idemcore](https://idemcore.net) hosted models
 
 - Calls `https://api.idemcore.net/v1/chat/completions` (OpenAI-compatible) through the built-in `fetch`.
 - Sends `temperature: 0` on every request; a different `temperature` passed in options is overridden.
-- Supports `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna` and `gpt-oss-120b`.
+- Supports `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8` and `qwen3-vl-30b-a3b-fp8`.
 - `ReceiptLedger`, optional JSONL `receiptLogPath`, and offline Ed25519 + canonical SHA-256 `verifyReceipt()` built on `node:crypto`.
 - Works with any `@opentelemetry/api` `Tracer` (duck-typed). Without one, a small built-in in-memory `FallbackTracer` keeps the same span API.
 - ESM + CJS + TypeScript declarations, no runtime dependencies, Node.js 18 or newer.
@@ -71,7 +71,7 @@ Without an OpenTelemetry tracer, `new IdemcoreTracedClient()` uses the built-in 
 import { instrumentIdemcore, IdemcoreTracedClient } from "@idemcore/opentelemetry";
 
 // Create a traced client.
-const client = instrumentIdemcore({ model: "gpt-oss-120b", strictReceipts: true });
+const client = instrumentIdemcore({ model: "qwen3-vl-30b-a3b-fp8", strictReceipts: true });
 
 // Rebind an existing client to a tracer.
 const existing = new IdemcoreTracedClient();
@@ -153,7 +153,7 @@ API keys, authorization headers, receipt signatures, public keys, and internal c
 | --- | --- | --- |
 | `apiKey` | `IDEMCORE_API_KEY` | API key sent as a bearer token. |
 | `baseUrl` | `https://api.idemcore.net/v1` | API base URL; `/chat/completions` is appended. |
-| `model` | `qwen3.8-27b-idna` | Default model; can be overridden per call. |
+| `model` | `qwen3-30b-a3b-fp8` | Default model; can be overridden per call. |
 | `fetch` | `globalThis.fetch` | Custom fetch implementation, for example in tests. |
 | `tracer` / `tracerProvider` | `FallbackTracer` | Duck-typed OpenTelemetry tracer or provider. |
 | `verifyReceipts` | `true` | Verify receipts offline. |
@@ -164,9 +164,9 @@ API keys, authorization headers, receipt signatures, public keys, and internal c
 
 ## Supported models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Development
 

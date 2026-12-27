@@ -64,7 +64,7 @@ function resolveSettings(
  *
  * ```ts
  * const idemcore = createIdemcoreMastraProvider();
- * const agent = new Agent({ name: "assistant", instructions: "Be brief.", model: idemcore("qwen3.8-27b-idna") });
+ * const agent = new Agent({ name: "assistant", instructions: "Be brief.", model: idemcore("qwen3-30b-a3b-fp8") });
  * ```
  *
  * Models created by one provider share its {@link ReceiptLedger}.
@@ -112,7 +112,7 @@ export function createIdemcoreMastraProvider(
  * Convenience factory returning a Mastra-compatible Idemcore model.
  *
  * ```ts
- * const agent = new Agent({ name: "assistant", instructions: "Be brief.", model: idemcoreModel("qwen3.8-27b-idna") });
+ * const agent = new Agent({ name: "assistant", instructions: "Be brief.", model: idemcoreModel("qwen3-30b-a3b-fp8") });
  * ```
  */
 export function idemcoreModel(

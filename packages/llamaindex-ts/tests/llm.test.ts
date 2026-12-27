@@ -25,7 +25,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -43,7 +43,7 @@ function completion(
   return {
     id: "chatcmpl-1",
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [
       {
         index: 0,
@@ -106,7 +106,7 @@ describe("configuration", () => {
     const model = llm(fetchImpl);
     await model.chat({ messages: [user("hi")] });
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer " + TEST_KEY);
     expect(model.supportToolCall).toBe(true);
   });
@@ -215,7 +215,7 @@ describe("streaming chat", () => {
   it("streams deltas and attaches usage and receipt on the final chunk", async () => {
     const { receipt } = makeSignedReceipt();
     const events = [
-      JSON.stringify({ id: "c1", model: "qwen3.8-27b-idna", choices: [{ delta: { role: "assistant" } }] }),
+      JSON.stringify({ id: "c1", model: "qwen3-30b-a3b-fp8", choices: [{ delta: { role: "assistant" } }] }),
       JSON.stringify({ id: "c1", choices: [{ delta: { content: "Hel" } }] }),
       JSON.stringify({ id: "c1", choices: [{ delta: { content: "lo" } }] }),
       JSON.stringify({ id: "c1", choices: [{ delta: {}, finish_reason: "stop" }] }),

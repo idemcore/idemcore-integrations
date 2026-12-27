@@ -143,10 +143,10 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch):
 def test_is_agno_model_and_defaults():
     model = IdemcoreModel(api_key=TEST_KEY)
     assert isinstance(model, Model)
-    assert model.id == DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert model.id == DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert model.get_provider() == "Idemcore"
     assert model.endpoint == DEFAULT_BASE_URL + "/chat/completions"
-    assert SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
 
 
 def test_missing_api_key_raises():

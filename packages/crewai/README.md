@@ -7,9 +7,9 @@ CrewAI `BaseLLM` wrapper for the [Idemcore](https://idemcore.net) OpenAI-compati
 - Drop-in `crewai.BaseLLM` subclass (`IdemcoreLLM`) supporting synchronous `call()` and asynchronous `acall()`.
 - Enforces `temperature=0.0` on every request.
 - Supports live Idemcore models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Server-Sent Events (SSE) streaming (`stream=True`), tool/function calling, stop sequences, and Pydantic `response_model` structured outputs.
 - Thread-safe `ReceiptLedger` capturing signed Idemcore receipts across every CrewAI turn (`llm.last_receipt`, `llm.receipts`, `llm.receipt_entries`).
 - Offline Ed25519 signature and canonical SHA-256 verification via `verify_receipt()`.
@@ -28,7 +28,7 @@ from crewai import Agent
 from idemcore_crewai import IdemcoreLLM, verify_receipt
 
 llm = IdemcoreLLM(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     api_key=os.environ["IDEMCORE_API_KEY"],
 )
 
@@ -54,7 +54,7 @@ assert check.ok, check.errors
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `model` | `"qwen3.8-27b-idna"` | Idemcore model ID (`qwen3.8-27b-idna`, `qwen3.6-35b-a3b-idna`, `gpt-oss-120b`). |
+| `model` | `"qwen3-30b-a3b-fp8"` | Idemcore model ID (`qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`). |
 | `api_key` | `$IDEMCORE_API_KEY` | Bearer token for `https://api.idemcore.net/v1`. |
 | `base_url` | `"https://api.idemcore.net/v1"` | Base URL of the OpenAI-compatible Idemcore API. |
 | `temperature` | `0.0` | Must be `0.0`. Passing a non-zero value raises `ValueError`. |

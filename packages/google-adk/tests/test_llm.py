@@ -161,10 +161,10 @@ def test_empty_base_url_raises() -> None:
 
 def test_env_api_key_default_model_and_supported_models(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", "ic_test_env_key")
-    assert SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     llm = IdemcoreLlm()
     assert isinstance(llm, BaseLlm)
-    assert llm.model == "qwen3.8-27b-idna"
+    assert llm.model == "qwen3-30b-a3b-fp8"
     for model in SUPPORTED_MODELS:
         assert IdemcoreLlm(model).model == model
     assert len(IdemcoreLlm.supported_models()) == 3
@@ -200,7 +200,7 @@ async def test_generate_text_and_receipt_capture() -> None:
     assert rec.urls == ["https://api.idemcore.net/v1/chat/completions"]
     assert rec.headers[0]["authorization"] == f"Bearer {TEST_KEY}"
     body = rec.requests[0]
-    assert body["model"] == "qwen3.8-27b-idna"
+    assert body["model"] == "qwen3-30b-a3b-fp8"
     assert body["temperature"] == 0.0
     assert body["stream"] is False
     assert body["messages"] == [{"role": "user", "content": "Say hello"}]

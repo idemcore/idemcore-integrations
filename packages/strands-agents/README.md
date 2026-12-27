@@ -7,9 +7,9 @@ AWS Strands Agents SDK (`strands-agents`) `Model` provider for [Idemcore](https:
 - Implements the Strands `Model` interface: async `stream()` (server-sent events by default, or a single non-streaming response with `stream=False`), `structured_output()`, `update_config()` and `get_config()`.
 - Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced (greedy decoding).
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Works with `strands.Agent`, including `@tool` functions and structured output. Tool calls and tool results are passed through as OpenAI `tool_calls` and `role="tool"` messages.
 - Streaming yields Strands `StreamEvent` dictionaries: `messageStart`, text and `toolUse` content blocks, `messageStop` with the mapped stop reason, and `metadata` with token usage.
 - `structured_output()` asks the model to call a tool whose parameters are the JSON schema of the Pydantic output model, and also accepts a JSON text answer.
@@ -37,7 +37,7 @@ def multiply(a: int, b: int) -> int:
 
 
 model = IdemcoreModel(
-    model_id="qwen3.8-27b-idna",
+    model_id="qwen3-30b-a3b-fp8",
     api_key="ic_live_...",  # or set IDEMCORE_API_KEY
 )
 

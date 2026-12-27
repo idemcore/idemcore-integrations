@@ -4,7 +4,7 @@ Langfuse observability integration for Idemcore inference. `idemcore-langfuse` l
 
 - Sync and async calls through `httpx` to `https://api.idemcore.net/v1/chat/completions`.
 - `temperature=0.0` is enforced on every request.
-- Hosted models: `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna`, `gpt-oss-120b`.
+- Hosted models: `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`.
 - Thread-safe `ReceiptLedger`, optional JSONL `receipt_log_path`, offline Ed25519 + canonical SHA-256 `verify_receipt()`.
 - Works with any duck-typed Langfuse client (`trace()` returning an object with `generation()`); without one, a small built-in in-memory `FallbackLangfuseClient` keeps the same API.
 
@@ -114,9 +114,9 @@ API keys, authorization headers, receipt signatures, public keys, and internal c
 
 | Model | Notes |
 | --- | --- |
-| `qwen3.8-27b-idna` | Default model |
-| `qwen3.6-35b-a3b-idna` | Supported |
-| `gpt-oss-120b` | Supported |
+| `qwen3-30b-a3b-fp8` | Default model |
+| `qwen3-coder-30b-a3b-fp8` | Supported |
+| `qwen3-vl-30b-a3b-fp8` | Supported |
 
 ## Development
 

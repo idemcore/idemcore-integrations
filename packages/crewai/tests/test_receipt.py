@@ -31,7 +31,7 @@ def _make_signed_receipt(
         or {
             "receipt_id": "rcpt_crewai_001",
             "receipt_version": "r1",
-            "model": "qwen3.8-27b-idna",
+            "model": "qwen3-30b-a3b-fp8",
             "key_id": "key_test_01",
         }
     )
@@ -71,7 +71,7 @@ def test_verify_receipt_detects_tampering_and_sha_mismatch() -> None:
     pub = priv.public_key()
 
     tampered = dict(signed)
-    tampered["model"] = "gpt-oss-120b"
+    tampered["model"] = "qwen3-vl-30b-a3b-fp8"
     bad_sig = verify_receipt(tampered, public_key=pub)
     assert bad_sig.ok is False
     assert any("signature verification failed" in err.lower() for err in bad_sig.errors)
@@ -89,7 +89,7 @@ def test_verify_receipt_missing_signature_and_missing_input() -> None:
     assert missing.ok is False
     assert "No Idemcore receipt" in missing.errors[0]
 
-    unsigned = {"receipt_id": "rcpt_unsigned", "model": "qwen3.8-27b-idna"}
+    unsigned = {"receipt_id": "rcpt_unsigned", "model": "qwen3-30b-a3b-fp8"}
     strict = verify_receipt(unsigned, require_signature=True)
     assert strict.ok is False
     assert any("signature" in err.lower() for err in strict.errors)
@@ -129,7 +129,7 @@ def test_receipt_ledger_thread_safety() -> None:
         try:
             for i in range(per_thread):
                 ledger.record(
-                    model="qwen3.8-27b-idna",
+                    model="qwen3-30b-a3b-fp8",
                     response_id=f"resp_{tid}_{i}",
                     fields={
                         "idemcore_receipt": {"receipt_id": f"rcpt_{tid}_{i}"},

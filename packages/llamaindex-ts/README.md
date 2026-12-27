@@ -15,7 +15,7 @@ import { IdemcoreLLM } from "@idemcore/llamaindex";
 
 const llm = new IdemcoreLLM({
   apiKey: process.env.IDEMCORE_API_KEY,
-  model: "qwen3.8-27b-idna", // default
+  model: "qwen3-30b-a3b-fp8", // default
 });
 
 const response = await llm.chat({
@@ -30,9 +30,9 @@ A custom `fetch` implementation can be injected, which is convenient for tests.
 
 ### Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 Every request is sent with `temperature: 0`. A `temperature` value passed to the constructor or through
 `additionalChatOptions` is ignored, and `llm.metadata.temperature` returns `0`.

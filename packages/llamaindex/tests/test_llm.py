@@ -26,7 +26,7 @@ def _make_signed_receipt(
     priv_key: Ed25519PrivateKey,
     *,
     receipt_id: str = "rcpt_test_001",
-    model_id: str = "qwen3.8-27b-idna",
+    model_id: str = "qwen3-30b-a3b-fp8",
     key_id: str = "key-2026-01",
 ) -> dict[str, Any]:
     body = {
@@ -49,23 +49,23 @@ def _mock_client(handler: Any) -> httpx.Client:
 
 def test_metadata_and_defaults() -> None:
     llm = IdemcoreLLM(
-        model="gpt-oss-120b",
+        model="qwen3-vl-30b-a3b-fp8",
         api_key="ic_test_key",
         context_window=65536,
         num_output=4096,
     )
     meta = llm.metadata
     assert llm.class_name() == "idemcore_llm"
-    assert meta.model_name == "gpt-oss-120b"
+    assert meta.model_name == "qwen3-vl-30b-a3b-fp8"
     assert meta.context_window == 65536
     assert meta.num_output == 4096
     assert meta.is_chat_model is True
     assert meta.system_role == MessageRole.SYSTEM
     assert llm.last_receipt is None
     assert llm.base_url == DEFAULT_API_BASE_URL
-    assert "qwen3.8-27b-idna" in LIVE_MODELS
-    assert "qwen3.6-35b-a3b-idna" in LIVE_MODELS
-    assert "gpt-oss-120b" in LIVE_MODELS
+    assert "qwen3-30b-a3b-fp8" in LIVE_MODELS
+    assert "qwen3-coder-30b-a3b-fp8" in LIVE_MODELS
+    assert "qwen3-vl-30b-a3b-fp8" in LIVE_MODELS
 
 
 def test_complete_captures_receipt_and_updates_last_receipt() -> None:
@@ -82,7 +82,7 @@ def test_complete_captures_receipt_and_updates_last_receipt() -> None:
             200,
             json={
                 "id": "chatcmpl-101",
-                "model": "qwen3.8-27b-idna",
+                "model": "qwen3-30b-a3b-fp8",
                 "choices": [
                     {
                         "index": 0,
@@ -100,7 +100,7 @@ def test_complete_captures_receipt_and_updates_last_receipt() -> None:
         )
 
     llm = IdemcoreLLM(
-        model="qwen3.8-27b-idna",
+        model="qwen3-30b-a3b-fp8",
         api_key="ic_secret_123",
         http_client=_mock_client(handler),
     )
@@ -109,7 +109,7 @@ def test_complete_captures_receipt_and_updates_last_receipt() -> None:
     assert captured["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert captured["auth"] == "Bearer ic_secret_123"
     assert captured["body"] == {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "messages": [{"role": "user", "content": "Hello Idemcore"}],
         "temperature": 0,
         "stream": False,
@@ -145,12 +145,12 @@ def test_complete_uses_env_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
             200,
             json={
                 "id": "chatcmpl-env",
-                "model": "gpt-oss-120b",
+                "model": "qwen3-vl-30b-a3b-fp8",
                 "choices": [{"message": {"role": "assistant", "content": "ok"}}],
             },
         )
 
-    llm = IdemcoreLLM(model="gpt-oss-120b", http_client=_mock_client(handler))
+    llm = IdemcoreLLM(model="qwen3-vl-30b-a3b-fp8", http_client=_mock_client(handler))
     resp = llm.complete("ping")
     assert resp.text == "ok"
     assert seen_auth == ["Bearer ic_from_env"]
@@ -162,7 +162,7 @@ def test_chat_sends_structured_messages_and_attaches_receipt() -> None:
     signed_receipt = _make_signed_receipt(
         priv,
         receipt_id="rcpt_chat_1",
-        model_id="qwen3.6-35b-a3b-idna",
+        model_id="qwen3-coder-30b-a3b-fp8",
     )
     sent_messages: list[dict[str, str]] = []
 
@@ -173,14 +173,14 @@ def test_chat_sends_structured_messages_and_attaches_receipt() -> None:
             200,
             json={
                 "id": "chatcmpl-chat",
-                "model": "qwen3.6-35b-a3b-idna",
+                "model": "qwen3-coder-30b-a3b-fp8",
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": "4"}}],
                 "idemcore_receipt": signed_receipt,
             },
         )
 
     llm = IdemcoreLLM(
-        model="qwen3.6-35b-a3b-idna",
+        model="qwen3-coder-30b-a3b-fp8",
         api_key="ic_test",
         http_client=_mock_client(handler),
     )
@@ -216,7 +216,7 @@ def test_stream_complete_accumulates_deltas_and_captures_receipt() -> None:
             + json.dumps(
                 {
                     "id": "chatcmpl-s1",
-                    "model": "qwen3.8-27b-idna",
+                    "model": "qwen3-30b-a3b-fp8",
                     "choices": [{"index": 0, "delta": {"content": "Hello "}}],
                 }
             )
@@ -225,7 +225,7 @@ def test_stream_complete_accumulates_deltas_and_captures_receipt() -> None:
             + json.dumps(
                 {
                     "id": "chatcmpl-s1",
-                    "model": "qwen3.8-27b-idna",
+                    "model": "qwen3-30b-a3b-fp8",
                     "choices": [{"index": 0, "delta": {"content": "world!"}}],
                     "idemcore": {"receipt": signed_receipt},
                 }

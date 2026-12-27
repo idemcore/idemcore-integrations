@@ -6,7 +6,7 @@ validation error feedback when needed, and returns the signed receipt of the res
 
 - Calls `https://api.idemcore.net/v1/chat/completions` (OpenAI-compatible).
 - Sends `temperature: 0` on every request; a non-zero `temperature` passed in options or `extraBody` is overridden.
-- Supports `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna` and `gpt-oss-120b`.
+- Supports `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8` and `qwen3-vl-30b-a3b-fp8`.
 - Accepts Zod-compatible schemas through `safeParse` / `parse` duck typing, or plain JSON Schema objects
   validated by a small built-in validator (types, `required`, `properties`, nested objects, arrays,
   `enum`, `const`, string lengths and patterns, numeric bounds, `anyOf` / `oneOf` / `allOf`, local `$ref`).
@@ -61,7 +61,7 @@ pass `jsonSchema` explicitly next to a Zod schema.
 ```ts
 import { createIdemcoreInstructor } from "@idemcore/instructor";
 
-const client = createIdemcoreInstructor({ model: "gpt-oss-120b" });
+const client = createIdemcoreInstructor({ model: "qwen3-vl-30b-a3b-fp8" });
 
 const result = await client.create({
   schema: {
@@ -114,7 +114,7 @@ the receipt. Missing, malformed or tampered receipts return `{ valid: false, rea
 | --- | --- | --- |
 | `apiKey` | `IDEMCORE_API_KEY` | API key sent as a bearer token. |
 | `baseUrl` | `https://api.idemcore.net/v1` | API base URL; `/chat/completions` is appended. |
-| `model` | `qwen3.8-27b-idna` | Default model; can be overridden per call. |
+| `model` | `qwen3-30b-a3b-fp8` | Default model; can be overridden per call. |
 | `maxRetries` | `2` | Validation retries after the initial request. |
 | `fetch` | `globalThis.fetch` | Custom fetch implementation, for example in tests. |
 | `receiptLogPath` | unset | JSONL file that receives one line per receipt. |
@@ -122,9 +122,9 @@ the receipt. Missing, malformed or tampered receipts return `{ valid: false, rea
 
 ## Supported models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Development
 

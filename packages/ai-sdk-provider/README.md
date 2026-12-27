@@ -66,7 +66,7 @@ import { createIdemcore, verifyReceipt } from "@idemcore/ai-sdk-provider";
 
 const idemcore = createIdemcore();
 const result = await generateText({
-  model: idemcore("qwen3.6-35b-a3b-idna"),
+  model: idemcore("qwen3-coder-30b-a3b-fp8"),
   prompt: "What is the weather in Hanoi right now?",
   tools: {
     get_weather: tool({
@@ -119,14 +119,10 @@ methods throw `NoSuchModelError`.
 
 ## Models and timeouts
 
-Hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3.8-27b-idna`,
-`qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`.
+Hosted model ids are `qwen3-30b-a3b-fp8` (chat and reasoning),
+`qwen3-coder-30b-a3b-fp8` (code), and `qwen3-vl-30b-a3b-fp8` (vision and document OCR).
+List them with `GET /v1/models`.
 
-`gpt-oss-120b` scales to zero when idle, so the first request after a quiet
-period can take about 36–90 seconds. The provider default timeout is 120000 ms,
-which can be tight for that cold start. Pass `createIdemcore({ timeout: 180000 })`
-(or higher) when you call `gpt-oss-120b`. Package defaults are unchanged; this is
-a documentation recommendation only.
 
 ## Tests
 

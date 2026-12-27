@@ -11,9 +11,9 @@ Documentation: https://idemcore.net/integrations/langchain
 
 All three live hosted models are supported:
 
-- `qwen3.8-27b-idna`
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8`
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Install
 
@@ -32,7 +32,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_idemcore import ChatIdemcore, IdemcoreReceiptHandler, verify_langchain_receipt
 
 llm = ChatIdemcore(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     base_url="https://api.idemcore.net/v1",
     max_tokens=128,
 )
@@ -59,7 +59,7 @@ To automatically verify receipts on every `invoke` / `ainvoke` call, pass
 `verify_receipts=True`:
 
 ```python
-llm = ChatIdemcore(model="gpt-oss-120b", verify_receipts=True)
+llm = ChatIdemcore(model="qwen3-vl-30b-a3b-fp8", verify_receipts=True)
 ```
 
 ## Streaming
@@ -86,7 +86,7 @@ def get_weather(city: str) -> str:
     """Get the current weather for a city."""
     return '{"city": "Hanoi", "temp_c": 24, "condition": "light rain"}'
 
-llm = ChatIdemcore(model="qwen3.6-35b-a3b-idna", max_tokens=128).bind_tools([get_weather])
+llm = ChatIdemcore(model="qwen3-coder-30b-a3b-fp8", max_tokens=128).bind_tools([get_weather])
 history = [HumanMessage(content="What is the weather in Hanoi right now?")]
 ai = llm.invoke(history)
 history += [
