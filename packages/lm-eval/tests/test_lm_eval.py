@@ -138,14 +138,14 @@ def test_package_import_registers_model():
 def test_create_from_arg_string_and_arg_obj():
     cls = get_model("idemcore")
     lm = cls.create_from_arg_string(
-        "model=gpt-oss-120b,max_gen_toks=64,api_key=ic_test_key",
+        "model=qwen3-vl-30b-a3b-fp8,max_gen_toks=64,api_key=ic_test_key",
         {"batch_size": 1, "max_batch_size": None, "device": None},
     )
     assert isinstance(lm, IdemcoreLM)
-    assert lm.model == "gpt-oss-120b"
+    assert lm.model == "qwen3-vl-30b-a3b-fp8"
     assert lm.max_gen_toks == 64
-    lm2 = cls.create_from_arg_obj({"pretrained": "qwen3.6-35b-a3b-idna", "api_key": TEST_KEY})
-    assert lm2.model == "qwen3.6-35b-a3b-idna"
+    lm2 = cls.create_from_arg_obj({"pretrained": "qwen3-coder-30b-a3b-fp8", "api_key": TEST_KEY})
+    assert lm2.model == "qwen3-coder-30b-a3b-fp8"
 
 
 def test_cli_wrapper_registers_then_delegates(monkeypatch: pytest.MonkeyPatch):

@@ -139,10 +139,10 @@ def test_missing_api_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_env_api_key_default_model_and_supported_models(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", "ic_test_env_key")
-    assert SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     model = IdemcoreModel()
     assert isinstance(model, Model)
-    assert model.model_id == "qwen3.8-27b-idna"
+    assert model.model_id == "qwen3-30b-a3b-fp8"
     for model_id in SUPPORTED_MODELS:
         assert IdemcoreModel(model_id).model_id == model_id
 
@@ -172,7 +172,7 @@ def test_generate_text_and_receipt_capture() -> None:
     assert rec.urls == ["https://api.idemcore.net/v1/chat/completions"]
     assert rec.headers[0]["authorization"] == f"Bearer {TEST_KEY}"
     body = rec.requests[0]
-    assert body["model"] == "qwen3.8-27b-idna"
+    assert body["model"] == "qwen3-30b-a3b-fp8"
     assert body["temperature"] == 0.0
     assert body["stream"] is False
     assert body["messages"][-1]["role"] == "user"
@@ -191,11 +191,11 @@ def test_generate_text_and_receipt_capture() -> None:
 
 def test_call_delegates_to_generate_and_enforces_greedy_decoding() -> None:
     rec = Recorder([_completion("ok")])
-    model = _model(rec, "gpt-oss-120b", temperature=0.9)
+    model = _model(rec, "qwen3-vl-30b-a3b-fp8", temperature=0.9)
     out = model([{"role": "user", "content": "hi"}], temperature=0.7)
     assert out.content == "ok"
     assert rec.requests[0]["temperature"] == 0.0
-    assert rec.requests[0]["model"] == "gpt-oss-120b"
+    assert rec.requests[0]["model"] == "qwen3-vl-30b-a3b-fp8"
 
 
 def test_generate_passes_stop_sequences() -> None:
@@ -429,11 +429,11 @@ def test_code_agent_integration() -> None:
             _completion("Thought: answer.\n<code>\nfinal_answer(result)\n</code>", receipt=r2),
         ]
     )
-    model = _model(rec, "qwen3.6-35b-a3b-idna")
+    model = _model(rec, "qwen3-coder-30b-a3b-fp8")
     agent = CodeAgent(tools=[multiply], model=model, verbosity_level=LogLevel.ERROR)
     result = agent.run("What is 19 times 23?")
     assert result == 437
-    assert rec.requests[0]["model"] == "qwen3.6-35b-a3b-idna"
+    assert rec.requests[0]["model"] == "qwen3-coder-30b-a3b-fp8"
     assert "</code>" in rec.requests[0].get("stop", [])
     assert len(model.receipts) == 2
 

@@ -7,9 +7,9 @@ EleutherAI [`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation
 - Implements `lm_eval.api.model.LM` as `IdemcoreLM` and registers it under the name `"idemcore"` with `register_model("idemcore")` when the package is imported.
 - Supports `generate_until` tasks. Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced (greedy decoding), whatever temperature is passed at construction or in `gen_kwargs`.
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Honours `max_gen_toks` (per request, falling back to the `max_gen_toks` model argument) and stop sequences (`until` as a string or a list of strings). Stop sequences are sent as `stop`, and returned text is also cut at the stop sequence on the client side.
 - Optional `system_prompt`, and chat histories produced by `--apply_chat_template` are sent as chat messages.
 - Optional `receipt_log_path`: appends one JSON line per request with the signed receipt and its `receipt_sha256`, so evaluation runs keep receipts next to eval results.
@@ -37,7 +37,7 @@ lm-eval looks up models by name in its registry. The `idemcore-lm-eval` command 
 
 ```bash
 idemcore-lm-eval run --model idemcore \
-  --model_args model=qwen3.8-27b-idna,max_gen_toks=256,receipt_log_path=receipts.jsonl \
+  --model_args model=qwen3-30b-a3b-fp8,max_gen_toks=256,receipt_log_path=receipts.jsonl \
   --tasks gsm8k --apply_chat_template --output_path results/
 ```
 
@@ -47,7 +47,7 @@ Model arguments:
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
-| `model` | `qwen3.8-27b-idna` | Hosted model id (`pretrained` is accepted as an alias). |
+| `model` | `qwen3-30b-a3b-fp8` | Hosted model id (`pretrained` is accepted as an alias). |
 | `max_gen_toks` | `256` | Default maximum generated tokens when a task does not set `max_gen_toks`. |
 | `system_prompt` | none | System message prepended to each request. |
 | `receipt_log_path` | none | JSONL file that receives one line per request with `receipt` and `receipt_sha256`. |
@@ -65,7 +65,7 @@ import lm_eval
 
 results = lm_eval.simple_evaluate(
     model="idemcore",
-    model_args="model=qwen3.8-27b-idna,receipt_log_path=receipts.jsonl",
+    model_args="model=qwen3-30b-a3b-fp8,receipt_log_path=receipts.jsonl",
     tasks=["gsm8k"],
     apply_chat_template=True,
 )
@@ -79,7 +79,7 @@ from lm_eval.api.instance import Instance
 
 from idemcore_lm_eval import IdemcoreLM, verify_receipt
 
-lm = IdemcoreLM(model="qwen3.8-27b-idna", receipt_log_path="receipts.jsonl")
+lm = IdemcoreLM(model="qwen3-30b-a3b-fp8", receipt_log_path="receipts.jsonl")
 requests = [
     Instance(
         request_type="generate_until",

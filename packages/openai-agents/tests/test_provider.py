@@ -131,24 +131,24 @@ def test_get_response_captures_receipt_and_verifies_offline() -> None:
 
 def test_stream_response_emits_deltas_and_captures_receipt() -> None:
     priv = Ed25519PrivateKey.generate()
-    receipt = _signed_receipt(priv, "rcpt_stream_1", model="qwen3.6-35b-a3b-idna")
+    receipt = _signed_receipt(priv, "rcpt_stream_1", model="qwen3-coder-30b-a3b-fp8")
 
     sse_events = [
         {
             "id": "chatcmpl_stream_1",
-            "model": "qwen3.6-35b-a3b-idna",
+            "model": "qwen3-coder-30b-a3b-fp8",
             "created": 1700000000,
             "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Hello "}}],
         },
         {
             "id": "chatcmpl_stream_1",
-            "model": "qwen3.6-35b-a3b-idna",
+            "model": "qwen3-coder-30b-a3b-fp8",
             "created": 1700000000,
             "choices": [{"index": 0, "delta": {"content": "world!"}}],
         },
         {
             "id": "chatcmpl_stream_1",
-            "model": "qwen3.6-35b-a3b-idna",
+            "model": "qwen3-coder-30b-a3b-fp8",
             "created": 1700000000,
             "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 8, "completion_tokens": 2, "total_tokens": 10},
@@ -168,7 +168,7 @@ def test_stream_response_emits_deltas_and_captures_receipt() -> None:
 
     provider = IdemcoreModelProvider(
         api_key="ic_test_key",
-        default_model="qwen3.6-35b-a3b-idna",
+        default_model="qwen3-coder-30b-a3b-fp8",
         transport=httpx.MockTransport(handler),
     )
 

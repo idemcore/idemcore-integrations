@@ -8,9 +8,9 @@ Agno (\`agno\`) \`Model\` provider for [Idemcore](https://idemcore.net) determin
 - Provides synchronous and asynchronous calls: \`invoke()\`, \`ainvoke()\`, \`invoke_stream()\`, \`ainvoke_stream()\`, plus \`_parse_provider_response()\` and \`_parse_provider_response_delta()\`.
 - Calls the Idemcore OpenAI-compatible \`/v1/chat/completions\` endpoint with \`temperature=0.0\` enforced (greedy decoding), whatever temperature is configured on the model or passed in \`request_params\` / \`extra_body\`.
 - Supports Idemcore hosted models:
-  - \`qwen3.8-27b-idna\` (default)
-  - \`qwen3.6-35b-a3b-idna\`
-  - \`gpt-oss-120b\`
+  - \`qwen3-30b-a3b-fp8\` (default)
+  - \`qwen3-coder-30b-a3b-fp8\`
+  - \`qwen3-vl-30b-a3b-fp8\`
 - Maps Agno system, user, assistant and tool messages, assistant tool calls, tool result messages, tool definitions, \`tool_choice\` and token usage (\`MessageMetrics\`). Streamed tool-call deltas are merged by index.
 - Supports streaming responses (\`Agent.run(..., stream=True)\` and \`Agent.arun(..., stream=True)\`) over Server-Sent Events.
 - Records signed receipts in a thread-safe \`ReceiptLedger\` (\`model.last_receipt\`, \`model.last_receipt_entry\`, \`model.receipts\`, \`model.receipt_entries\`, \`model.clear_receipts()\`) and attaches each receipt to \`ModelResponse.provider_data["idemcore_receipt"]\`.
@@ -43,7 +43,7 @@ def get_weather(city: str) -> str:
     return f"{city}: sunny"
 
 
-model = IdemcoreModel(id="qwen3.8-27b-idna")
+model = IdemcoreModel(id="qwen3-30b-a3b-fp8")
 agent = Agent(model=model, tools=[get_weather])
 result = agent.run("What is the weather in Da Nang?")
 print(result.content)

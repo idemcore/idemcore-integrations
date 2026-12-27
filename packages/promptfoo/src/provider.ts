@@ -17,13 +17,13 @@ import {
 } from "./receipt.js";
 
 export const DEFAULT_IDEMCORE_BASE_URL = "https://api.idemcore.net/v1";
-export const DEFAULT_IDEMCORE_MODEL = "qwen3.8-27b-idna";
+export const DEFAULT_IDEMCORE_MODEL = "qwen3-30b-a3b-fp8";
 
 /** Hosted Idemcore model identifiers. */
 export const IDEMCORE_MODELS = [
-  "qwen3.8-27b-idna",
-  "qwen3.6-35b-a3b-idna",
-  "gpt-oss-120b",
+  "qwen3-30b-a3b-fp8",
+  "qwen3-coder-30b-a3b-fp8",
+  "qwen3-vl-30b-a3b-fp8",
 ] as const;
 
 export type IdemcoreModelId = (typeof IDEMCORE_MODELS)[number] | (string & {});
@@ -98,7 +98,7 @@ export interface PromptfooProviderResponse {
 }
 
 export interface IdemcoreProviderConfig {
-  /** Model identifier. Defaults to qwen3.8-27b-idna. An "idemcore/" prefix is stripped. */
+  /** Model identifier. Defaults to qwen3-30b-a3b-fp8. An "idemcore/" prefix is stripped. */
   model?: IdemcoreModelId;
   /** API key. Defaults to IDEMCORE_API_KEY. */
   apiKey?: string;
@@ -210,7 +210,7 @@ function num(value: unknown): number {
  * providers:
  *   - id: '@idemcore/promptfoo'
  *     config:
- *       model: qwen3.8-27b-idna
+ *       model: qwen3-30b-a3b-fp8
  * \`\`\`
  */
 export class IdemcoreProvider {

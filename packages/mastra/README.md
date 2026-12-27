@@ -6,7 +6,7 @@ carries a signed receipt that can be verified offline.
 
 - Calls `https://api.idemcore.net/v1/chat/completions` (OpenAI-compatible).
 - Sends `temperature: 0` on every request, whatever temperature the caller asks for.
-- Supports `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna` and `gpt-oss-120b`.
+- Supports `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8` and `qwen3-vl-30b-a3b-fp8`.
 - Supports non-streaming (`doGenerate`), streaming (`doStream`), tool calls and JSON object modes.
 - Attaches the signed receipt and its canonical SHA-256 digest to
   `providerMetadata.idemcore.idemcore_receipt` (generate results and stream `finish` parts).
@@ -31,7 +31,7 @@ import { idemcoreModel, verifyReceipt } from "@idemcore/mastra";
 const agent = new Agent({
   name: "support-assistant",
   instructions: "Answer briefly and politely.",
-  model: idemcoreModel("qwen3.8-27b-idna", {
+  model: idemcoreModel("qwen3-30b-a3b-fp8", {
     receiptLogPath: "./receipts.jsonl",
   }),
 });
@@ -58,7 +58,7 @@ const idemcore = createIdemcoreMastraProvider({
 const agent = new Agent({
   name: "analyst",
   instructions: "Use the tools when helpful.",
-  model: idemcore("qwen3.6-35b-a3b-idna"),
+  model: idemcore("qwen3-coder-30b-a3b-fp8"),
 });
 
 const stream = await agent.stream("Summarise the Apache-2.0 license in one sentence.");
@@ -69,7 +69,7 @@ console.log(idemcore.receipts.length);
 ```
 
 `idemcore(modelId)`, `idemcore.languageModel(modelId)` and `idemcore.chat(modelId)` return the
-same kind of model. Omit `modelId` to use `qwen3.8-27b-idna`.
+same kind of model. Omit `modelId` to use `qwen3-30b-a3b-fp8`.
 
 ## Receipts
 

@@ -37,7 +37,7 @@ def _b64u(raw: bytes) -> str:
 
 def make_signed_receipt(
     *,
-    model_id: str = "qwen3.8-27b-idna",
+    model_id: str = "qwen3-30b-a3b-fp8",
     messages: list[dict[str, str]] | None = None,
     output_text: str = "Red, blue, and yellow.",
     receipt_id: str = "rcpt_0123456789abcdef01234567",
@@ -118,10 +118,10 @@ def make_api_response(
 
 def test_default_base_url_and_live_models() -> None:
     assert DEFAULT_API_BASE_URL == "https://api.idemcore.net/v1"
-    assert LIVE_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert LIVE_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     gen = IdemcoreChatGenerator(api_key=Secret.from_token(TEST_BEARER_TOKEN))
     assert gen.api_base_url == "https://api.idemcore.net/v1"
-    assert gen.model == "qwen3.8-27b-idna"
+    assert gen.model == "qwen3-30b-a3b-fp8"
 
 
 @pytest.mark.parametrize("model_id", LIVE_MODELS)
@@ -204,7 +204,7 @@ def test_receipt_verification_fails_on_tampered_receipt() -> None:
 
 
 def test_receipt_verification_fails_on_missing_receipt() -> None:
-    reply = ChatMessage.from_assistant("No receipt here.", meta={"model": "qwen3.8-27b-idna"})
+    reply = ChatMessage.from_assistant("No receipt here.", meta={"model": "qwen3-30b-a3b-fp8"})
     assert extract_receipt_payload(reply) is None
     with pytest.raises(IdemcoreReceiptError, match="No Idemcore receipt"):
         verify_haystack_receipt(reply)
@@ -219,7 +219,7 @@ def test_verify_receipts_flag_passes_and_rejects_tampered() -> None:
         return httpx.Response(
             200,
             json=make_api_response(
-                model_id="qwen3.8-27b-idna",
+                model_id="qwen3-30b-a3b-fp8",
                 content=answer,
                 receipt=receipt,
                 salt=salt,
@@ -242,7 +242,7 @@ def test_verify_receipts_flag_passes_and_rejects_tampered() -> None:
         return httpx.Response(
             200,
             json=make_api_response(
-                model_id="qwen3.8-27b-idna",
+                model_id="qwen3-30b-a3b-fp8",
                 content=answer,
                 receipt=tampered,
                 salt=salt,
@@ -291,7 +291,7 @@ def test_sampling_validation_rejects_nonzero_temperature_and_top_p() -> None:
 def test_haystack_serialization_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", TEST_BEARER_TOKEN)
     gen = IdemcoreChatGenerator(
-        model="gpt-oss-120b",
+        model="qwen3-vl-30b-a3b-fp8",
         api_base_url="https://api.idemcore.net/v1",
         generation_kwargs={"max_tokens": 100},
         privacy="hash_only",
@@ -299,7 +299,7 @@ def test_haystack_serialization_round_trip(monkeypatch: pytest.MonkeyPatch) -> N
     )
     data = gen.to_dict()
     restored = IdemcoreChatGenerator.from_dict(data)
-    assert restored.model == "gpt-oss-120b"
+    assert restored.model == "qwen3-vl-30b-a3b-fp8"
     assert restored.api_base_url == "https://api.idemcore.net/v1"
     assert restored.generation_kwargs == {"max_tokens": 100}
     assert restored.privacy == "hash_only"

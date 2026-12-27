@@ -54,7 +54,7 @@ def get_weather(city: str) -> str:
     return '{"city": "Hanoi", "temp_c": 24, "condition": "light rain"}'
 
 weather = FunctionTool.from_defaults(fn=get_weather)
-llm = IdemcoreLLM(model="qwen3.6-35b-a3b-idna", max_tokens=128)
+llm = IdemcoreLLM(model="qwen3-coder-30b-a3b-fp8", max_tokens=128)
 
 history = [ChatMessage(role=MessageRole.USER, content="What is the weather in Hanoi right now?")]
 first = llm.chat_with_tools([weather], chat_history=history)
@@ -87,15 +87,11 @@ Auth is `IDEMCORE_API_KEY`. Billing is measured server-side in tokens.
 
 ## Models and timeouts
 
-Hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3.8-27b-idna`,
-`qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`. If you omit `model`, the API default
+Hosted model ids are `qwen3-30b-a3b-fp8` (chat and reasoning),
+`qwen3-coder-30b-a3b-fp8` (code), and `qwen3-vl-30b-a3b-fp8` (vision and document OCR).
+List them with `GET /v1/models`. If you omit `model`, the API default
 is used.
 
-`gpt-oss-120b` scales to zero when idle, so the first request after a quiet
-period can take about 36–90 seconds. The default `timeout` is 120 seconds, which
-can be tight for that cold start. Pass `timeout=180` (or higher) when you call
-`gpt-oss-120b`. Package defaults are unchanged; this is a documentation
-recommendation only.
 
 ## Tests
 

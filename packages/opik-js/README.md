@@ -4,7 +4,7 @@ Comet Opik tracing, span metadata, and feedback-score integration for [Idemcore]
 
 - Calls `https://api.idemcore.net/v1/chat/completions` with the built-in `fetch` (Node >= 18), with zero runtime dependencies.
 - `temperature: 0` is enforced on every request.
-- Hosted models: `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna`, `gpt-oss-120b`.
+- Hosted models: `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`.
 - `ReceiptLedger`, optional JSONL `receiptLogPath`, offline Ed25519 + canonical SHA-256 `verifyReceipt()`.
 - Works with any duck-typed Comet Opik JS client (`trace()`), trace (`span()`), or span (`traceId`, `update()`, `score()`, `end()`); without one, the built-in in-memory `FallbackOpikClient`, `FallbackOpikTrace`, and `FallbackOpikSpan` keep the same API.
 - Pairs with the Python package `idemcore-opik` and uses the same metadata keys, feedback score name, and attachment format.
@@ -100,9 +100,9 @@ Attachments are stored on the in-memory fallback objects and on duck-typed objec
 
 ## Supported hosted models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

@@ -7,9 +7,9 @@ smolagents `Model` provider for [Idemcore](https://idemcore.net) deterministic i
 - Implements the smolagents `Model` interface: `generate()`, `__call__()`, and `generate_stream()` (server-sent events).
 - Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced (greedy decoding).
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Works with smolagents `ToolCallingAgent` (native tool calls) and `CodeAgent`, including stop sequences and `stream_outputs=True`.
 - Captures signed Idemcore receipts in a thread-safe `ReceiptLedger` (`model.last_receipt`, `model.last_receipt_entry`, `model.receipts`, `model.receipt_entries`, `model.clear_receipts()`).
 - Includes an offline Ed25519 + canonical SHA-256 `verify_receipt()` helper.
@@ -39,7 +39,7 @@ def multiply(a: int, b: int) -> int:
 
 
 model = IdemcoreModel(
-    model_id="qwen3.8-27b-idna",
+    model_id="qwen3-30b-a3b-fp8",
     api_key="ic_live_...",  # or set IDEMCORE_API_KEY
 )
 

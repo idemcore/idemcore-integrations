@@ -42,7 +42,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -55,7 +55,7 @@ function completion(content: string | null, receipt?: Record<string, unknown>, i
   const body: Record<string, unknown> = {
     id,
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
     usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
   };
@@ -128,11 +128,11 @@ describe("factory and configuration", () => {
   it("createIdemcoreInstructor returns an IdemcoreInstructor with defaults", () => {
     const c = createIdemcoreInstructor({ apiKey: TEST_KEY });
     expect(c).toBeInstanceOf(IdemcoreInstructor);
-    expect(c.model).toBe("qwen3.8-27b-idna");
+    expect(c.model).toBe("qwen3-30b-a3b-fp8");
     expect(c.endpoint).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(c.maxRetries).toBe(2);
     expect(createDefault).toBe(createIdemcoreInstructor);
-    expect(IDEMCORE_MODELS).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect(IDEMCORE_MODELS).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 
   it("accepts a custom baseUrl and appends /chat/completions once", () => {
@@ -216,7 +216,7 @@ describe("request shape", () => {
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(calls[0]!.init.method).toBe("POST");
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(calls[0]!.body.stream).toBe(false);
     const msgs = calls[0]!.body.messages as Array<{ role: string; content: string }>;
     expect(msgs[msgs.length - 1]).toEqual({ role: "user", content: "Extract An, 30" });
@@ -229,7 +229,7 @@ describe("request shape", () => {
     expect(calls[0]!.body.temperature).toBe(0);
   });
 
-  it.each(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])("supports model %s", async (model) => {
+  it.each(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])("supports model %s", async (model) => {
     const { calls, fetchImpl } = jsonFetch([{ body: completion('{"name":"An","age":30}') }]);
     const c = createIdemcoreInstructor({ apiKey: TEST_KEY, fetch: fetchImpl, model });
     await c.create({ schema: personSafe, prompt: "x" });

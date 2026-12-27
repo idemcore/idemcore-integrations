@@ -4,7 +4,7 @@ Arize Phoenix / OpenInference tracing and evaluation integration for [Idemcore](
 
 - Calls `https://api.idemcore.net/v1/chat/completions` (OpenAI-compatible) through the built-in `fetch`.
 - Sends `temperature: 0` on every request; a different `temperature` passed in options is overridden.
-- Supports `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna` and `gpt-oss-120b`.
+- Supports `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8` and `qwen3-vl-30b-a3b-fp8`.
 - `IdemcorePhoenixClient` / `createIdemcorePhoenixClient` open one OpenInference LLM span per call through any duck-typed OpenTelemetry `Tracer` (for example from `@opentelemetry/sdk-trace-node` or an Arize Phoenix setup).
 - `recordReceiptOnPhoenixSpan` helper for existing spans.
 - Built-in in-memory `FallbackPhoenixTracer`, `FallbackPhoenixSpan`, and `InMemoryAnnotationStore`, so the package and its tests run offline.
@@ -122,9 +122,9 @@ API keys and authorization headers are sent in the HTTP request and are never wr
 
 ## Supported hosted models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## License
 

@@ -7,9 +7,9 @@ Google Agent Development Kit (`google-adk`) `BaseLlm` provider for [Idemcore](ht
 - Implements the ADK `BaseLlm` interface: async `generate_content_async(llm_request, stream=False)` for non-streaming calls and server-sent event (SSE) streaming.
 - Calls the Idemcore OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced (greedy decoding).
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Works with ADK `LlmAgent` and `InMemoryRunner`, including ADK tool and function calling (function declarations, `FunctionCall` and `FunctionResponse` parts), system instructions, stop sequences and output token limits.
 - In streaming mode, yields partial `LlmResponse(partial=True)` text chunks followed by the aggregated final `LlmResponse(partial=False)`.
 - Captures signed Idemcore receipts in a thread-safe `ReceiptLedger` (`llm.last_receipt`, `llm.last_receipt_entry`, `llm.receipts`, `llm.receipt_entries`, `llm.clear_receipts()`) and attaches them to the final `LlmResponse.custom_metadata["idemcore"]`.
@@ -39,7 +39,7 @@ def multiply(a: int, b: int) -> int:
 
 
 llm = IdemcoreLlm(
-    model="qwen3.8-27b-idna",
+    model="qwen3-30b-a3b-fp8",
     api_key="ic_live_...",  # or set IDEMCORE_API_KEY
 )
 

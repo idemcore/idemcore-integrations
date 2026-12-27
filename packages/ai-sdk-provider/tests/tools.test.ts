@@ -34,7 +34,7 @@ function userPrompt(text: string): LanguageModelV4Prompt {
 test("doGenerate sends OpenAI tools and returns tool-call content with a receipt", async () => {
   const sent: Sent[] = [];
   const model = createIdemcore({ apiKey: "ick_test", fetch: fakeFetch([fixture("tool_call.json")], sent) })(
-    "qwen3.6-35b-a3b-idna",
+    "qwen3-coder-30b-a3b-fp8",
   );
   const out = await model.doGenerate({ prompt: userPrompt(HANOI), tools: [WEATHER], toolChoice: { type: "auto" }, maxOutputTokens: 128 });
   assert.equal(sent[0]!.url, "https://api.idemcore.net/v1/chat/completions");
@@ -85,7 +85,7 @@ test("convertPromptWithTools maps tool calls and tool results", () => {
 test("round trip: tool result goes back and the final answer's receipt verifies", async () => {
   const sent: Sent[] = [];
   const model = createIdemcore({ apiKey: "ick_test", fetch: fakeFetch([fixture("tool_call.json"), fixture("tool_final.json")], sent) })(
-    "qwen3.6-35b-a3b-idna",
+    "qwen3-coder-30b-a3b-fp8",
   );
   const first = await model.doGenerate({ prompt: userPrompt(HANOI), tools: [WEATHER] });
   const call = first.content.find((c) => c.type === "tool-call")!;
@@ -116,7 +116,7 @@ test("round trip: tool result goes back and the final answer's receipt verifies"
 test("doStream emits tool-input parts, a tool-call and the receipt on finish", async () => {
   const sent: Sent[] = [];
   const model = createIdemcore({ apiKey: "ick_test", fetch: fakeFetch([fixture("tool_stream.sse")], sent, "text/event-stream") })(
-    "qwen3.6-35b-a3b-idna",
+    "qwen3-coder-30b-a3b-fp8",
   );
   const { stream } = await model.doStream({ prompt: userPrompt(HANOI), tools: [WEATHER] });
   const parts: LanguageModelV4StreamPart[] = [];

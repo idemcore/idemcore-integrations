@@ -9,9 +9,9 @@
 - Supports `create()` and `create_with_completion()` (also via `client.chat.completions`) with Pydantic `response_model` classes, `max_retries` validation retries, and configurable `instructor.Mode` (`Mode.TOOLS` by default, for example `Mode.JSON` or `Mode.MD_JSON`).
 - Sends `temperature=0.0` on every `/chat/completions` request. The value is set on the call arguments and rewritten again in the HTTP transport, so validation retries and calls made through the wrapped clients also send `temperature=0.0`.
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Reads each raw HTTP response and records every signed Idemcore receipt, including receipts from validation retry attempts, in a thread-safe `ReceiptLedger` (`client.last_receipt`, `client.last_receipt_entry`, `client.receipts`, `client.receipt_entries`, `client.clear_receipts()`, `client.ledger`).
 - Includes an offline Ed25519 + canonical SHA-256 `verify_receipt()` helper.
 
@@ -65,7 +65,7 @@ from idemcore_instructor import async_from_idemcore
 
 
 async def main() -> None:
-    client = async_from_idemcore(model="gpt-oss-120b")
+    client = async_from_idemcore(model="qwen3-vl-30b-a3b-fp8")
     person, completion = await client.create_with_completion(
         response_model=Person,
         messages=[{"role": "user", "content": "An is 31 years old."}],

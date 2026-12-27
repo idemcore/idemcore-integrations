@@ -56,9 +56,9 @@ async function collectStream(
 describe("createIdemcore & provider interface", () => {
   it("supports all live Idemcore model IDs via callable provider and .chat()", () => {
     expect(IDEMCORE_MODELS).toEqual([
-      "gpt-oss-120b",
-      "qwen3.6-35b-a3b-idna",
-      "qwen3.8-27b-idna",
+      "qwen3-vl-30b-a3b-fp8",
+      "qwen3-coder-30b-a3b-fp8",
+      "qwen3-30b-a3b-fp8",
     ]);
 
     const provider = createIdemcore({ apiKey: "ic_test_key" });
@@ -73,9 +73,9 @@ describe("createIdemcore & provider interface", () => {
       expect(modelLang.modelId).toBe(id);
     }
 
-    expect(idemcore("gpt-oss-120b").modelId).toBe("gpt-oss-120b");
-    expect(idemcore("qwen3.6-35b-a3b-idna").modelId).toBe("qwen3.6-35b-a3b-idna");
-    expect(idemcore("qwen3.8-27b-idna").modelId).toBe("qwen3.8-27b-idna");
+    expect(idemcore("qwen3-vl-30b-a3b-fp8").modelId).toBe("qwen3-vl-30b-a3b-fp8");
+    expect(idemcore("qwen3-coder-30b-a3b-fp8").modelId).toBe("qwen3-coder-30b-a3b-fp8");
+    expect(idemcore("qwen3-30b-a3b-fp8").modelId).toBe("qwen3-30b-a3b-fp8");
   });
 
   it("throws NoSuchModelError for unsupported embedding and image models", () => {
@@ -89,7 +89,7 @@ describe("createIdemcore & provider interface", () => {
     delete process.env.IDEMCORE_API_KEY;
     try {
       const provider = createIdemcore();
-      await expect(provider("gpt-oss-120b").doGenerate(makeCallOptions())).rejects.toThrow(
+      await expect(provider("qwen3-vl-30b-a3b-fp8").doGenerate(makeCallOptions())).rejects.toThrow(
         LoadAPIKeyError,
       );
     } finally {
@@ -103,7 +103,7 @@ describe("doGenerate", () => {
     const sampleReceipt = {
       receipt_version: "r2",
       receipt_id: "rcpt_gen_01",
-      model_id: "qwen3.8-27b-idna",
+      model_id: "qwen3-30b-a3b-fp8",
       privacy: "hash_only",
     };
 
@@ -111,7 +111,7 @@ describe("doGenerate", () => {
       new Response(
         JSON.stringify({
           id: "chatcmpl_123",
-          model: "qwen3.8-27b-idna",
+          model: "qwen3-30b-a3b-fp8",
           created: 1766016000,
           choices: [
             {
@@ -138,7 +138,7 @@ describe("doGenerate", () => {
       fetch: mockFetch,
     });
 
-    const result = await provider("qwen3.8-27b-idna").doGenerate(
+    const result = await provider("qwen3-30b-a3b-fp8").doGenerate(
       makeCallOptions({
         maxTokens: 128,
         temperature: 0,
@@ -158,7 +158,7 @@ describe("doGenerate", () => {
     expect(reqHeaders["x-call-id"]).toBe("req-1");
 
     const reqBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    expect(reqBody.model).toBe("qwen3.8-27b-idna");
+    expect(reqBody.model).toBe("qwen3-30b-a3b-fp8");
     expect(reqBody.max_tokens).toBe(128);
     expect(reqBody.temperature).toBe(0);
     expect(reqBody.idemcore).toEqual({ privacy: "hash_only" });
@@ -167,7 +167,7 @@ describe("doGenerate", () => {
     expect(result.finishReason).toBe("stop");
     expect(result.usage).toEqual({ promptTokens: 14, completionTokens: 7 });
     expect(result.response?.id).toBe("chatcmpl_123");
-    expect(result.response?.modelId).toBe("qwen3.8-27b-idna");
+    expect(result.response?.modelId).toBe("qwen3-30b-a3b-fp8");
     expect(result.warnings).toEqual([
       {
         type: "unsupported-setting",
@@ -187,7 +187,7 @@ describe("doGenerate", () => {
       new Response(
         JSON.stringify({
           id: "chatcmpl_tool",
-          model: "gpt-oss-120b",
+          model: "qwen3-vl-30b-a3b-fp8",
           choices: [
             {
               index: 0,
@@ -216,7 +216,7 @@ describe("doGenerate", () => {
     );
 
     const provider = createIdemcore({ apiKey: "ic_test", fetch: mockFetch });
-    const result = await provider("gpt-oss-120b").doGenerate(
+    const result = await provider("qwen3-vl-30b-a3b-fp8").doGenerate(
       makeCallOptions({
         prompt: [
           { role: "system", content: "You are concise." },
@@ -285,7 +285,7 @@ describe("doGenerate", () => {
     });
 
     await expect(
-      provider("gpt-oss-120b").doGenerate(
+      provider("qwen3-vl-30b-a3b-fp8").doGenerate(
         makeCallOptions({
           prompt: [
             {
@@ -316,7 +316,7 @@ describe("doGenerate", () => {
       const provider = createIdemcore({ apiKey: "ic_test", fetch: mockFetch });
 
       try {
-        await provider("gpt-oss-120b").doGenerate(makeCallOptions());
+        await provider("qwen3-vl-30b-a3b-fp8").doGenerate(makeCallOptions());
         expect.unreachable("Expected APICallError");
       } catch (err) {
         expect(APICallError.isInstance(err)).toBe(true);
@@ -333,7 +333,7 @@ describe("doGenerate", () => {
       .mockResolvedValue(new Response("", { status: 200 }));
     const providerEmpty = createIdemcore({ apiKey: "ic_test", fetch: emptyFetch });
     await expect(
-      providerEmpty("gpt-oss-120b").doGenerate(makeCallOptions()),
+      providerEmpty("qwen3-vl-30b-a3b-fp8").doGenerate(makeCallOptions()),
     ).rejects.toThrow(EmptyResponseBodyError);
 
     const badJsonFetch = vi
@@ -341,7 +341,7 @@ describe("doGenerate", () => {
       .mockResolvedValue(new Response("not-json", { status: 200 }));
     const providerBad = createIdemcore({ apiKey: "ic_test", fetch: badJsonFetch });
     await expect(
-      providerBad("gpt-oss-120b").doGenerate(makeCallOptions()),
+      providerBad("qwen3-vl-30b-a3b-fp8").doGenerate(makeCallOptions()),
     ).rejects.toThrow(InvalidResponseDataError);
   });
 });
@@ -351,7 +351,7 @@ describe("doStream", () => {
     const streamReceipt = {
       receipt_version: "r2",
       receipt_id: "rcpt_stream_01",
-      model_id: "qwen3.6-35b-a3b-idna",
+      model_id: "qwen3-coder-30b-a3b-fp8",
       privacy: "hash_only",
     };
 
@@ -359,18 +359,18 @@ describe("doStream", () => {
       ": keep-alive\n\n",
       `data: ${JSON.stringify({
         id: "chatcmpl_stream_1",
-        model: "qwen3.6-35b-a3b-idna",
+        model: "qwen3-coder-30b-a3b-fp8",
         created: 1766016000,
         choices: [{ index: 0, delta: { role: "assistant", content: "Hello " }, finish_reason: null }],
       })}\n\n`,
       `data: ${JSON.stringify({
         id: "chatcmpl_stream_1",
-        model: "qwen3.6-35b-a3b-idna",
+        model: "qwen3-coder-30b-a3b-fp8",
         choices: [{ index: 0, delta: { content: "world" }, finish_reason: null }],
       })}\r\n\r\n`,
       `data: ${JSON.stringify({
         id: "chatcmpl_stream_1",
-        model: "qwen3.6-35b-a3b-idna",
+        model: "qwen3-coder-30b-a3b-fp8",
         choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
         usage: { prompt_tokens: 10, completion_tokens: 2 },
         idemcore_receipt: streamReceipt,
@@ -386,7 +386,7 @@ describe("doStream", () => {
     );
 
     const provider = createIdemcore({ apiKey: "ic_test", fetch: mockFetch });
-    const { stream } = await provider("qwen3.6-35b-a3b-idna").doStream(makeCallOptions());
+    const { stream } = await provider("qwen3-coder-30b-a3b-fp8").doStream(makeCallOptions());
 
     const reqBody = JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body)) as Record<
       string,
@@ -399,7 +399,7 @@ describe("doStream", () => {
     expect(parts[0]).toMatchObject({
       type: "response-metadata",
       id: "chatcmpl_stream_1",
-      modelId: "qwen3.6-35b-a3b-idna",
+      modelId: "qwen3-coder-30b-a3b-fp8",
     });
     expect(parts.filter((p) => p.type === "text-delta")).toEqual([
       { type: "text-delta", textDelta: "Hello " },
@@ -422,7 +422,7 @@ describe("doStream", () => {
     const sseBody = makeSseStream([
       `data: ${JSON.stringify({
         id: "chatcmpl_tc",
-        model: "gpt-oss-120b",
+        model: "qwen3-vl-30b-a3b-fp8",
         choices: [
           {
             index: 0,
@@ -442,7 +442,7 @@ describe("doStream", () => {
       })}\n\n`,
       `data: ${JSON.stringify({
         id: "chatcmpl_tc",
-        model: "gpt-oss-120b",
+        model: "qwen3-vl-30b-a3b-fp8",
         choices: [
           {
             index: 0,
@@ -465,7 +465,7 @@ describe("doStream", () => {
     );
 
     const provider = createIdemcore({ apiKey: "ic_test", fetch: mockFetch });
-    const { stream } = await provider("gpt-oss-120b").doStream(makeCallOptions());
+    const { stream } = await provider("qwen3-vl-30b-a3b-fp8").doStream(makeCallOptions());
     const parts = await collectStream(stream);
 
     expect(parts.filter((p) => p.type === "tool-call-delta")).toEqual([
@@ -499,7 +499,7 @@ describe("doStream", () => {
       new Response(sseBody, { status: 200 }),
     );
     const provider = createIdemcore({ apiKey: "ic_test", fetch: mockFetch });
-    const { stream } = await provider("gpt-oss-120b").doStream(makeCallOptions());
+    const { stream } = await provider("qwen3-vl-30b-a3b-fp8").doStream(makeCallOptions());
     const parts = await collectStream(stream);
 
     expect(parts).toHaveLength(1);
@@ -517,7 +517,7 @@ describe("doStream", () => {
       }),
     );
     const provider = createIdemcore({ apiKey: "ic_bad", fetch: mockFetch });
-    await expect(provider("gpt-oss-120b").doStream(makeCallOptions())).rejects.toThrow(
+    await expect(provider("qwen3-vl-30b-a3b-fp8").doStream(makeCallOptions())).rejects.toThrow(
       APICallError,
     );
   });

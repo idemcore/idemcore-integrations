@@ -96,18 +96,12 @@ than pretending the API accepted them.
 Streaming **is** supported: the SDK streams text and attaches the signed receipt
 once the answer is complete.
 
-Hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3.8-27b-idna`,
-`qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`. If you omit `model`, the API default
-is used. `gpt-oss-120b` scales to zero when idle, so the first request after a
-quiet period can take about 36–90 seconds. The wrappers default to a 120s
-timeout, which can be tight for that cold start; use a timeout of at least 180
-seconds when calling `gpt-oss-120b` (for example `ChatIdemcore(..., timeout=180)`
-or `createIdemcore({ timeout: 180_000 })`). This is a documentation
-recommendation only; package defaults are unchanged and there is no new release
-for this note.
+Hosted model ids are `qwen3-30b-a3b-fp8` (chat and reasoning), `qwen3-coder-30b-a3b-fp8`
+(code), and `qwen3-vl-30b-a3b-fp8` (vision and document OCR). `GET /v1/models` returns
+the current list for your key. If you omit `model`, the API default
+(`qwen3-30b-a3b-fp8`) is used.
 
-Billing is measured server-side in tokens. `gpt-oss-120b` is billed at $0.75 /
-$3.00 per 1M input / output tokens; the other hosted models are $0.40 / $0.80.
+Billing is measured server-side in tokens; see https://idemcore.net/pricing for current rates.
 
 ## Setup (local, no publish)
 

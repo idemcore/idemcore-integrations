@@ -36,7 +36,7 @@ Import the default `idemcore` instance, which reads `IDEMCORE_API_KEY`, or creat
 ```ts
 import { createIdemcore, idemcore } from '@idemcore/ai-sdk-provider';
 
-const model = idemcore('qwen3.6-35b-a3b-idna');
+const model = idemcore('qwen3-coder-30b-a3b-fp8');
 
 const custom = createIdemcore({
   apiKey: process.env.IDEMCORE_API_KEY,
@@ -74,12 +74,12 @@ You can use the following optional settings to customize the provider instance:
 Pass a hosted Idemcore chat model id to the provider function or to `idemcore.chat()`:
 
 ```ts
-const model = idemcore('qwen3.6-35b-a3b-idna');
+const model = idemcore('qwen3-coder-30b-a3b-fp8');
 // or
-const model = idemcore.chat('qwen3.8-27b-idna');
+const model = idemcore.chat('qwen3-30b-a3b-fp8');
 ```
 
-Current hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3.8-27b-idna`, `qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`. See the [install guide](https://idemcore.net/integrations/ai-sdk) for the models available to your account. `gpt-oss-120b` scales to zero when idle, so the first request after a quiet period can take about 36–90 seconds; pass `createIdemcore({ timeout: 180000 })` (or higher) for that model. The package default remains 120000 ms.
+Current hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, and `qwen3-vl-30b-a3b-fp8`. See the [install guide](https://idemcore.net/integrations/ai-sdk) for the models available to your account. `qwen3-vl-30b-a3b-fp8` scales to zero when idle, so the first request after a quiet period can take about 36–90 seconds; pass `createIdemcore({ timeout: 180000 })` (or higher) for that model. The package default remains 120000 ms.
 
 ## Examples
 
@@ -90,7 +90,7 @@ import { generateText } from 'ai';
 import { idemcore } from '@idemcore/ai-sdk-provider';
 
 const { text, providerMetadata } = await generateText({
-  model: idemcore('qwen3.6-35b-a3b-idna'),
+  model: idemcore('qwen3-coder-30b-a3b-fp8'),
   prompt: 'Name the three primary colours.',
   maxOutputTokens: 64,
 });
@@ -109,7 +109,7 @@ import { streamText } from 'ai';
 import { idemcore } from '@idemcore/ai-sdk-provider';
 
 const result = streamText({
-  model: idemcore('qwen3.8-27b-idna'),
+  model: idemcore('qwen3-30b-a3b-fp8'),
   prompt: 'Write a short haiku about verifiable answers.',
   maxOutputTokens: 64,
 });
@@ -131,7 +131,7 @@ import { generateText, jsonSchema, stepCountIs, tool } from 'ai';
 import { idemcore, verifyReceipt } from '@idemcore/ai-sdk-provider';
 
 const result = await generateText({
-  model: idemcore('qwen3.6-35b-a3b-idna'),
+  model: idemcore('qwen3-coder-30b-a3b-fp8'),
   prompt: 'What is the weather in Hanoi right now?',
   tools: {
     get_weather: tool({
@@ -174,7 +174,7 @@ import { generateText } from 'ai';
 import { idemcore } from '@idemcore/ai-sdk-provider';
 
 const { providerMetadata } = await generateText({
-  model: idemcore('qwen3.6-35b-a3b-idna'),
+  model: idemcore('qwen3-coder-30b-a3b-fp8'),
   prompt: 'Hello',
   providerOptions: { idemcore: { privacy: 'hash_only' } },
 });
@@ -184,7 +184,7 @@ const { providerMetadata } = await generateText({
 
 Idemcore decoding is greedy: **temperature is fixed at 0**. A non-zero temperature throws before a request is made. Other sampling settings (`topP`, `topK`, penalties, `seed`, `stopSequences`) produce `unsupported` warnings and are ignored.
 
-`maxOutputTokens` is forwarded as `maxTokens` and must be a whole number from 1 to 2048. Billing is measured server-side in tokens (`gpt-oss-120b` is $0.75 / $3.00 per 1M input / output; other hosted models are $0.40 / $0.80). For `gpt-oss-120b`, use a timeout of at least 180000 ms because a cold start can take about 36–90 seconds.
+`maxOutputTokens` is forwarded as `maxTokens` and must be a whole number from 1 to 2048. Billing is measured server-side in tokens (`qwen3-vl-30b-a3b-fp8` is $0.75 / $3.00 per 1M input / output; other hosted models are $0.40 / $0.80). For `qwen3-vl-30b-a3b-fp8`, use a timeout of at least 180000 ms because a cold start can take about 36–90 seconds.
 
 Embeddings, image, and speech methods throw `NoSuchModelError`.
 

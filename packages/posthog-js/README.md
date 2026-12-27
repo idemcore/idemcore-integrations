@@ -5,7 +5,7 @@ PostHog LLM Analytics integration for [Idemcore](https://idemcore.net) determini
 ## Features
 
 - **Async client**: `IdemcorePostHogClient` / `createIdemcorePostHogClient` provide `chat()` over `fetch`, with `temperature: 0` enforced on every request.
-- **Supported models**: `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`.
+- **Supported models**: `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8`, and `qwen3-vl-30b-a3b-fp8`.
 - **$ai_generation events**: each call emits a PostHog LLM Analytics `$ai_generation` event with `$ai_trace_id`, `$ai_span_id`, `$ai_model`, `$ai_provider: "idemcore"`, `$ai_input`, `$ai_output_choices`, and `$ai_http_status` (plus optional `$ai_parent_id`, `distinctId`, and sanitized custom properties).
 - **PostHog targets**: a duck-typed `posthog.capture(...)` client (both the object form `capture({ distinctId, event, properties })` and the positional form `capture(distinctId, event, properties)`), the HTTP `PostHogCaptureClient` (POST to PostHog `/capture/`, default host `https://us.i.posthog.com`, configurable), array or object collectors, and the in-memory `FallbackPostHogRecorder` for offline and unit tests.
 - **Receipt properties**: `idemcore.receipt.present`, `idemcore.receipt.sha256`, `idemcore.receipt.verified`, and `idemcore.receipt.key_id` (plus `idemcore.receipt.reason` on failure), and the numeric score `idemcore_receipt_verified` (`1.0` when verified, `0.0` when the receipt is missing, malformed, or tampered).
@@ -31,7 +31,7 @@ const recorder = new FallbackPostHogRecorder();
 
 const client = createIdemcorePostHogClient({
   // apiKey defaults to IDEMCORE_API_KEY, posthogApiKey defaults to POSTHOG_API_KEY
-  model: "qwen3.8-27b-idna",
+  model: "qwen3-30b-a3b-fp8",
   posthogClient: recorder, // or a posthog-js / posthog-node client, or omit to use PostHogCaptureClient
   distinctId: "user-123",
   attachReceipts: true,
@@ -63,7 +63,7 @@ import { PostHogCaptureClient, recordReceiptInPostHog } from "@idemcore/posthog"
 const capture = new PostHogCaptureClient(process.env.POSTHOG_API_KEY, {
   host: "https://eu.i.posthog.com",
 });
-await recordReceiptInPostHog(capture, receipt, { model: "gpt-oss-120b", httpStatus: 200 });
+await recordReceiptInPostHog(capture, receipt, { model: "qwen3-vl-30b-a3b-fp8", httpStatus: 200 });
 ```
 
 ## Privacy and strict modes

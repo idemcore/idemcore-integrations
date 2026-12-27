@@ -26,7 +26,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -40,7 +40,7 @@ function completion(content: string | null = "Hello", extra: Record<string, unkn
   return {
     id: "chatcmpl-1",
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [
       {
         index: 0,
@@ -96,7 +96,7 @@ describe("configuration", () => {
     const llm = model(fetchImpl);
     await llm.invoke("hi");
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(llm._llmType()).toBe("idemcore");
   });
 
@@ -330,7 +330,7 @@ describe("streaming", () => {
   it("streams text chunks and attaches usage and receipt metadata", async () => {
     const { receipt } = makeSignedReceipt();
     const events = [
-      JSON.stringify({ id: "s1", model: "qwen3.8-27b-idna", choices: [{ index: 0, delta: { role: "assistant", content: "" } }] }),
+      JSON.stringify({ id: "s1", model: "qwen3-30b-a3b-fp8", choices: [{ index: 0, delta: { role: "assistant", content: "" } }] }),
       JSON.stringify({ id: "s1", choices: [{ index: 0, delta: { content: "Hel" } }] }),
       JSON.stringify({ id: "s1", choices: [{ index: 0, delta: { content: "lo" } }] }),
       JSON.stringify({ id: "s1", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }),

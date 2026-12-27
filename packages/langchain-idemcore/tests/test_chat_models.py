@@ -129,7 +129,7 @@ HANOI = "What is the weather in Hanoi right now?"
 
 
 def _tool_model(transport) -> ChatIdemcore:
-    llm = ChatIdemcore(model="qwen3.6-35b-a3b-idna", max_tokens=128)
+    llm = ChatIdemcore(model="qwen3-coder-30b-a3b-fp8", max_tokens=128)
     llm._sync_client = transport
     llm._async_client = transport
     return llm

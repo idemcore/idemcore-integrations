@@ -58,7 +58,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -71,7 +71,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -143,7 +143,7 @@ describe("IdemcorePhoenixClient happy path", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(result.content).toBe("Hello");
     expect(result.receiptVerified).toBe(true);
     expect(result.scoreValue).toBe(1.0);
@@ -153,12 +153,12 @@ describe("IdemcorePhoenixClient happy path", () => {
     expect(tracer.spans).toHaveLength(1);
     const span = tracer.spans[0]! as FallbackPhoenixSpan;
     expect(span.ended).toBe(true);
-    expect(span.name).toBe("chat qwen3.8-27b-idna");
+    expect(span.name).toBe("chat qwen3-30b-a3b-fp8");
     const a = attrsOf(span);
     expect(a["openinference.span.kind"]).toBe("LLM");
     expect(a["llm.provider"]).toBe("idemcore");
     expect(a["llm.system"]).toBe("idemcore");
-    expect(a["llm.model_name"]).toBe("qwen3.8-27b-idna");
+    expect(a["llm.model_name"]).toBe("qwen3-30b-a3b-fp8");
     expect(JSON.parse(String(a["llm.invocation_parameters"]))).toEqual({ temperature: 0 });
     expect(a["llm.token_count.prompt"]).toBe(11);
     expect(a["llm.token_count.completion"]).toBe(7);
@@ -195,7 +195,7 @@ describe("IdemcorePhoenixClient happy path", () => {
   });
 
   it("supports all three hosted models and rejects unknown models", async () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     for (const model of IDEMCORE_MODELS) {
       const { receipt } = makeSignedReceipt({ model });
       const { calls, fetchImpl } = jsonFetch([{ body: completion("m", receipt, "id", model) }]);
@@ -436,15 +436,15 @@ describe("recordReceiptOnPhoenixSpan helper", () => {
     const span = new FallbackPhoenixSpan("manual");
     const store = new InMemoryAnnotationStore();
     const rec = recordReceiptOnPhoenixSpan(span, receipt, {
-      request: { model: "gpt-oss-120b", messages: [{ role: "user", content: "q" }], temperature: 0 },
-      response: completion("a", receipt, "id", "gpt-oss-120b"),
+      request: { model: "qwen3-vl-30b-a3b-fp8", messages: [{ role: "user", content: "q" }], temperature: 0 },
+      response: completion("a", receipt, "id", "qwen3-vl-30b-a3b-fp8"),
       annotationSink: store,
     });
     expect(rec.valid).toBe(true);
     expect(rec.score).toBe(1.0);
     expect(rec.annotationDelivered).toBe(true);
     expect(store.length).toBe(1);
-    expect(attrsOf(span)["llm.model_name"]).toBe("gpt-oss-120b");
+    expect(attrsOf(span)["llm.model_name"]).toBe("qwen3-vl-30b-a3b-fp8");
     expect(attrsOf(span)["idemcore.receipt.verified"]).toBe(true);
   });
 
@@ -603,7 +603,7 @@ describe("OpenTelemetry compatibility", () => {
     expect(result.content).toBe("real");
     const spans = exporter.getFinishedSpans();
     expect(spans).toHaveLength(1);
-    expect(spans[0]!.name).toBe("chat qwen3.8-27b-idna");
+    expect(spans[0]!.name).toBe("chat qwen3-30b-a3b-fp8");
     expect(spans[0]!.attributes["openinference.span.kind"]).toBe("LLM");
     expect(spans[0]!.attributes["llm.provider"]).toBe("idemcore");
     expect(spans[0]!.attributes["llm.token_count.total"]).toBe(18);

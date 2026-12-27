@@ -7,9 +7,9 @@ PydanticAI `Model` provider for [Idemcore](https://idemcore.net) deterministic i
 - Implements PydanticAI's `Model` interface (`request()` and `request_stream()`).
 - Calls Idemcore's OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0.0` enforced.
 - Supports Idemcore hosted models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Supports PydanticAI `Agent` workflows: text generation, SSE streaming, `@agent.tool` function calling, and Pydantic `BaseModel` structured outputs.
 - Captures signed Idemcore receipts automatically in a thread-safe `ReceiptLedger` (`model.last_receipt`, `model.receipts`) and attaches them to `ModelResponse.provider_details`.
 - Includes an offline Ed25519 + canonical SHA-256 `verify_receipt()` helper.
@@ -36,7 +36,7 @@ class Summary(BaseModel):
 
 async def main() -> None:
     model = IdemcoreModel(
-        model_name="qwen3.8-27b-idna",
+        model_name="qwen3-30b-a3b-fp8",
         api_key="ic_live_...",  # or set IDEMCORE_API_KEY
     )
 

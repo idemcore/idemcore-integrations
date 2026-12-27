@@ -16,9 +16,9 @@ from .receipt import IdemcoreReceiptError, verify_haystack_receipt
 DEFAULT_API_BASE_URL = "https://api.idemcore.net/v1"
 DEFAULT_API_KEY_SECRET = Secret.from_env_var("IDEMCORE_API_KEY")
 LIVE_MODELS: tuple[str, ...] = (
-    "qwen3.8-27b-idna",
-    "qwen3.6-35b-a3b-idna",
-    "gpt-oss-120b",
+    "qwen3-30b-a3b-fp8",
+    "qwen3-coder-30b-a3b-fp8",
+    "qwen3-vl-30b-a3b-fp8",
 )
 
 _BLOCKED_SAMPLING: dict[str, Callable[[Any], bool]] = {
@@ -117,7 +117,7 @@ class IdemcoreChatGenerator:
     def __init__(
         self,
         *,
-        model: str = "qwen3.8-27b-idna",
+        model: str = "qwen3-30b-a3b-fp8",
         api_key: Secret = DEFAULT_API_KEY_SECRET,
         api_base_url: str = DEFAULT_API_BASE_URL,
         generation_kwargs: dict[str, Any] | None = None,

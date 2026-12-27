@@ -65,7 +65,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     receipt_id: "rcpt_001",
     chain_digest: "c".repeat(64),
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -78,7 +78,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -188,10 +188,10 @@ describe("verifyReceipt", () => {
 });
 
 describe("client configuration", () => {
-  it("supports the three hosted models and defaults to qwen3.8-27b-idna", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+  it("supports the three hosted models and defaults to qwen3-30b-a3b-fp8", () => {
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     const c = createIdemcoreDatadogClient({ apiKey: TEST_KEY, fetch: idemcoreFetch().fn });
-    expect(c.model).toBe("qwen3.8-27b-idna");
+    expect(c.model).toBe("qwen3-30b-a3b-fp8");
     for (const m of IDEMCORE_MODELS) {
       expect(new IdemcoreDatadogClient({ apiKey: TEST_KEY, model: m, fetch: idemcoreFetch().fn }).model).toBe(m);
     }
@@ -218,11 +218,11 @@ describe("client configuration", () => {
     const { receipt } = makeSignedReceipt();
     const f = idemcoreFetch(receipt);
     const c = createIdemcoreDatadogClient({ apiKey: TEST_KEY, fetch: f.fn });
-    const res = await c.chat([{ role: "user", content: "hello" }], { temperature: 0, model: "gpt-oss-120b" });
+    const res = await c.chat([{ role: "user", content: "hello" }], { temperature: 0, model: "qwen3-vl-30b-a3b-fp8" });
     expect(f.calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(f.calls[0]!.body.temperature).toBe(0);
     expect(f.calls[0]!.body.stream).toBe(false);
-    expect(f.calls[0]!.body.model).toBe("gpt-oss-120b");
+    expect(f.calls[0]!.body.model).toBe("qwen3-vl-30b-a3b-fp8");
     expect(f.calls[0]!.headers.authorization).toBe("Bearer " + TEST_KEY);
     expect(res.content).toBe("xin chao");
   });
@@ -292,7 +292,7 @@ describe("chat and Datadog LLM spans", () => {
     expect(obs.spans.length).toBe(1);
     const span = obs.spans[0]!;
     expect(span.modelProvider).toBe("idemcore");
-    expect(span.modelName).toBe("qwen3.8-27b-idna");
+    expect(span.modelName).toBe("qwen3-30b-a3b-fp8");
     expect(span.mlApp).toBe("demo-app");
     expect(span.finished).toBe(true);
     expect(span.metadata["idemcore.receipt.present"]).toBe(true);
@@ -302,7 +302,7 @@ describe("chat and Datadog LLM spans", () => {
     expect(span.metadata["idemcore.receipt.id"]).toBe("rcpt_001");
     expect(span.metadata["receipt_id"]).toBe("rcpt_001");
     expect(span.metadata["chain_digest"]).toBe("c".repeat(64));
-    expect(span.metadata["model"]).toBe("qwen3.8-27b-idna");
+    expect(span.metadata["model"]).toBe("qwen3-30b-a3b-fp8");
     expect(span.metadata["verified"]).toBe(true);
     expect(span.metadata["idemcore.receipt.reason"]).toBeUndefined();
     expect(span.metrics["idemcore_receipt_verified"]).toBe(1);
@@ -340,7 +340,7 @@ describe("chat and Datadog LLM spans", () => {
     const res = await c.chat("hello");
     expect(res.written).toEqual(["span_tags"]);
     expect(span.tags["idemcore.receipt.verified"]).toBe("true");
-    expect(span.tags["idemcore.model"]).toBe("qwen3.8-27b-idna");
+    expect(span.tags["idemcore.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(span.tags["idemcore_receipt_verified"]).toBe("1");
     expect(JSON.parse(String(span.tags["idemcore.input"]))).toEqual([{ role: "user", content: "hello" }]);
 
@@ -519,8 +519,8 @@ describe("recordReceiptInDatadog helper and targets", () => {
     expect(supplied.metadata["idemcore.receipt.reason"]).toBe("manual");
     const skipped = await recordReceiptInDatadog(null, receipt, { verify: false });
     expect(skipped.verified).toBe(false);
-    const built = buildSpanRecord(receipt, verifyReceipt(receipt), { model: "gpt-oss-120b" });
-    expect(built.metadata.model).toBe("gpt-oss-120b");
+    const built = buildSpanRecord(receipt, verifyReceipt(receipt), { model: "qwen3-vl-30b-a3b-fp8" });
+    expect(built.metadata.model).toBe("qwen3-vl-30b-a3b-fp8");
   });
 
   it("tolerates failing observability targets without breaking inference", async () => {

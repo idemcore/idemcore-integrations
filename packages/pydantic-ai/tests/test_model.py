@@ -64,9 +64,9 @@ def test_missing_api_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_env_api_key_and_supported_models(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDEMCORE_API_KEY", "ic_test_env_key")
     assert SUPPORTED_MODELS == (
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     )
     for model_id in SUPPORTED_MODELS:
         model = IdemcoreModel(model_id)
@@ -88,7 +88,7 @@ async def test_agent_run_text_and_receipt_capture() -> None:
             200,
             json={
                 "id": "chatcmpl_123",
-                "model": "qwen3.8-27b-idna",
+                "model": "qwen3-30b-a3b-fp8",
                 "choices": [
                     {
                         "index": 0,
@@ -103,7 +103,7 @@ async def test_agent_run_text_and_receipt_capture() -> None:
         )
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    model = IdemcoreModel("qwen3.8-27b-idna", api_key="ic_test_key", http_client=client)
+    model = IdemcoreModel("qwen3-30b-a3b-fp8", api_key="ic_test_key", http_client=client)
     agent = Agent(model, instructions="Be concise.")
 
     result = await agent.run("Say hello")
@@ -111,7 +111,7 @@ async def test_agent_run_text_and_receipt_capture() -> None:
     assert len(captured_requests) == 1
     assert captured_requests[0]["temperature"] == 0.0
     assert captured_requests[0]["stream"] is False
-    assert captured_requests[0]["model"] == "qwen3.8-27b-idna"
+    assert captured_requests[0]["model"] == "qwen3-30b-a3b-fp8"
 
     assert model.last_receipt is not None
     entry = model.last_receipt_entry
@@ -132,7 +132,7 @@ async def test_agent_run_text_and_receipt_capture() -> None:
 
 async def test_agent_run_stream_text_and_receipt() -> None:
     receipt, _, pub_raw = _make_signed_receipt(
-        model="qwen3.6-35b-a3b-idna",
+        model="qwen3-coder-30b-a3b-fp8",
         output_text="Hello world",
     )
     expected_sha = compute_receipt_sha256(receipt)
@@ -142,7 +142,7 @@ async def test_agent_run_stream_text_and_receipt() -> None:
         + json.dumps(
             {
                 "id": "chatcmpl_stream_1",
-                "model": "qwen3.6-35b-a3b-idna",
+                "model": "qwen3-coder-30b-a3b-fp8",
                 "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Hello "}}],
             }
         ),
@@ -151,7 +151,7 @@ async def test_agent_run_stream_text_and_receipt() -> None:
         + json.dumps(
             {
                 "id": "chatcmpl_stream_1",
-                "model": "qwen3.6-35b-a3b-idna",
+                "model": "qwen3-coder-30b-a3b-fp8",
                 "choices": [{"index": 0, "delta": {"content": "world"}, "finish_reason": "stop"}],
                 "usage": {"prompt_tokens": 8, "completion_tokens": 2},
                 "idemcore_receipt": receipt,
@@ -175,7 +175,7 @@ async def test_agent_run_stream_text_and_receipt() -> None:
         )
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    model = IdemcoreModel("qwen3.6-35b-a3b-idna", api_key="ic_test_key", http_client=client)
+    model = IdemcoreModel("qwen3-coder-30b-a3b-fp8", api_key="ic_test_key", http_client=client)
     agent = Agent(model)
 
     chunks: list[str] = []
@@ -208,7 +208,7 @@ async def test_agent_tool_call_round_trip() -> None:
                 200,
                 json={
                     "id": "chatcmpl_t1",
-                    "model": "gpt-oss-120b",
+                    "model": "qwen3-vl-30b-a3b-fp8",
                     "choices": [
                         {
                             "index": 0,
@@ -237,7 +237,7 @@ async def test_agent_tool_call_round_trip() -> None:
             200,
             json={
                 "id": "chatcmpl_t2",
-                "model": "gpt-oss-120b",
+                "model": "qwen3-vl-30b-a3b-fp8",
                 "choices": [
                     {
                         "index": 0,
@@ -251,7 +251,7 @@ async def test_agent_tool_call_round_trip() -> None:
         )
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    model = IdemcoreModel("gpt-oss-120b", api_key="ic_test_key", http_client=client)
+    model = IdemcoreModel("qwen3-vl-30b-a3b-fp8", api_key="ic_test_key", http_client=client)
     agent = Agent(model)
 
     @agent.tool_plain

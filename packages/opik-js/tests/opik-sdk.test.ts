@@ -15,7 +15,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_sdk",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     public_key: rawPub.toString("base64url"),
     ...extra,
   };
@@ -137,7 +137,7 @@ describe.skipIf(sdk === null)("real Comet Opik JS SDK (offline, mocked fetch)", 
       new Response(
         JSON.stringify({
           id: "chatcmpl-sdk",
-          model: "qwen3.8-27b-idna",
+          model: "qwen3-30b-a3b-fp8",
           choices: [{ index: 0, message: { role: "assistant", content: "Hello" }, finish_reason: "stop" }],
           idemcore_receipt: receipt,
         }),

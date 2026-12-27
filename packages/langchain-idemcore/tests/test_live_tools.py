@@ -11,7 +11,7 @@ from langchain_idemcore import ChatIdemcore, verify_langchain_receipt
 
 pytestmark = pytest.mark.skipif(not os.environ.get("IDEMCORE_API_KEY"), reason="IDEMCORE_API_KEY not set")
 
-MODEL = os.environ.get("IDEMCORE_TOOL_MODEL", "qwen3.6-35b-a3b-idna")
+MODEL = os.environ.get("IDEMCORE_TOOL_MODEL", "qwen3-coder-30b-a3b-fp8")
 HANOI = "What is the weather in Hanoi right now?"
 WEATHER = {
     "type": "function",

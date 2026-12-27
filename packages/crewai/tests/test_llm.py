@@ -76,7 +76,7 @@ def test_defaults_models_and_temperature_enforcement() -> None:
     assert llm.supports_function_calling() is True
     assert llm.supports_stop_words() is True
     assert llm.get_context_window_size() == int(131072 * 0.85)
-    assert set(LIVE_MODELS) == {"qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"}
+    assert set(LIVE_MODELS) == {"qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"}
 
     with pytest.raises(ValueError, match="temperature=0.0"):
         IdemcoreLLM(api_key="test-key", temperature=0.7)
@@ -96,7 +96,7 @@ def test_sync_call_captures_and_verifies_receipt() -> None:
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     llm = IdemcoreLLM(
-        model="qwen3.6-35b-a3b-idna",
+        model="qwen3-coder-30b-a3b-fp8",
         api_key="test-key",
         http_client=client,
     )
@@ -105,7 +105,7 @@ def test_sync_call_captures_and_verifies_receipt() -> None:
     assert out == "Hello from Idemcore"
     assert captured["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert captured["auth"] == "Bearer test-key"
-    assert captured["body"]["model"] == "qwen3.6-35b-a3b-idna"
+    assert captured["body"]["model"] == "qwen3-coder-30b-a3b-fp8"
     assert captured["body"]["temperature"] == 0.0
     assert captured["body"]["messages"] == [{"role": "user", "content": "Say hello"}]
 
@@ -133,7 +133,7 @@ def test_sync_streaming_accumulates_text_and_receipt() -> None:
     receipt, priv = _signed_receipt("rcpt_stream_sync")
     c1 = {
         "id": "cmpl_s1",
-        "model": "gpt-oss-120b",
+        "model": "qwen3-vl-30b-a3b-fp8",
         "choices": [
             {
                 "index": 0,
@@ -144,7 +144,7 @@ def test_sync_streaming_accumulates_text_and_receipt() -> None:
     }
     c2 = {
         "id": "cmpl_s1",
-        "model": "gpt-oss-120b",
+        "model": "qwen3-vl-30b-a3b-fp8",
         "choices": [{"index": 0, "delta": {"content": "Part B"}, "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 5, "completion_tokens": 4, "total_tokens": 9},
         "idemcore": {"receipt": receipt, "receipt_id": "rcpt_stream_sync"},
@@ -158,7 +158,7 @@ def test_sync_streaming_accumulates_text_and_receipt() -> None:
         return httpx.Response(200, content=sse_body, headers={"content-type": "text/event-stream"})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    llm = IdemcoreLLM(model="gpt-oss-120b", api_key="test-key", stream=True, http_client=client)
+    llm = IdemcoreLLM(model="qwen3-vl-30b-a3b-fp8", api_key="test-key", stream=True, http_client=client)
 
     out = llm.call([{"role": "user", "content": "Stream it"}])
     assert out == "Part A Part B"
@@ -174,12 +174,12 @@ def test_async_call_and_async_streaming() -> None:
         if body.get("stream"):
             c1 = {
                 "id": "cmpl_as1",
-                "model": "qwen3.8-27b-idna",
+                "model": "qwen3-30b-a3b-fp8",
                 "choices": [{"index": 0, "delta": {"content": "Async "}, "finish_reason": None}],
             }
             c2 = {
                 "id": "cmpl_as1",
-                "model": "qwen3.8-27b-idna",
+                "model": "qwen3-30b-a3b-fp8",
                 "choices": [{"index": 0, "delta": {"content": "Stream"}, "finish_reason": "stop"}],
                 "idemcore": {"receipt": receipt},
             }
@@ -299,7 +299,7 @@ def test_streaming_tool_call_accumulation() -> None:
     receipt, _ = _signed_receipt("rcpt_stream_tool")
     chunk1 = {
         "id": "cmpl_st1",
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "choices": [
             {
                 "index": 0,
@@ -319,7 +319,7 @@ def test_streaming_tool_call_accumulation() -> None:
     }
     chunk2 = {
         "id": "cmpl_st1",
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "choices": [
             {
                 "index": 0,
@@ -357,8 +357,8 @@ def test_env_var_api_key_and_shared_ledger(monkeypatch: pytest.MonkeyPatch) -> N
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     ledger = ReceiptLedger()
-    llm_a = IdemcoreLLM(model="qwen3.8-27b-idna", receipt_ledger=ledger, http_client=client)
-    llm_b = IdemcoreLLM(model="gpt-oss-120b", receipt_ledger=ledger, http_client=client)
+    llm_a = IdemcoreLLM(model="qwen3-30b-a3b-fp8", receipt_ledger=ledger, http_client=client)
+    llm_b = IdemcoreLLM(model="qwen3-vl-30b-a3b-fp8", receipt_ledger=ledger, http_client=client)
 
     assert llm_a.call("one") == "ok"
     assert llm_b.call("two") == "ok"

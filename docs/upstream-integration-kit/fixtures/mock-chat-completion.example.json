@@ -3,7 +3,7 @@
   "id": "chatcmpl-mock-0001",
   "object": "chat.completion",
   "created": 0,
-  "model": "qwen3.8-27b-idna",
+  "model": "qwen3-30b-a3b-fp8",
   "choices": [
     {
       "index": 0,

@@ -2,7 +2,7 @@
 
 Usage is the same as `lm-eval`, for example::
 
-    idemcore-lm-eval run --model idemcore --model_args model=qwen3.8-27b-idna --tasks gsm8k
+    idemcore-lm-eval run --model idemcore --model_args model=qwen3-30b-a3b-fp8 --tasks gsm8k
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 /** Pure helpers for the Ask Idemcore Docs add-on feature. Mirrored in Code.gs. */
 
-const ASK_DEFAULT_MODEL = "qwen3.8-27b-idna";
+const ASK_DEFAULT_MODEL = "qwen3-30b-a3b-fp8";
 const ASK_MAX_TOKENS = 512;
 const ASK_SELECTION_CAP = 2000;
 const ASK_FETCH_TIMEOUT_SEC = 28;
@@ -9,13 +9,13 @@ const ASK_VERIFY_BASE = "https://idemcore.net/r/";
 const ASK_SYSTEM =
   "Write only the requested text for a Google Doc. Do not add a preamble, title, or explanation unless asked.";
 const ASK_MODELS = [
-  { id: "qwen3.8-27b-idna", label: "Qwen3.8 27B (recommended)", slow: false },
-  { id: "qwen3.6-35b-a3b-idna", label: "Qwen3.6 35B (may time out)", slow: true },
-  { id: "gpt-oss-120b", label: "gpt-oss-120b (often times out)", slow: true },
+  { id: "qwen3-30b-a3b-fp8", label: "Qwen3 30B-A3B (recommended)", slow: false },
+  { id: "qwen3-coder-30b-a3b-fp8", label: "Qwen3 Coder 30B-A3B", slow: true },
+  { id: "qwen3-vl-30b-a3b-fp8", label: "Qwen3 VL 30B-A3B", slow: true },
 ];
 
 /** Retired model ids still sent by an already-open card; mapped to the default. */
-const ASK_MODEL_ALIASES = { "qwen2.5-7b-instruct-q4": "qwen3.8-27b-idna" };
+const ASK_MODEL_ALIASES = { "qwen2.5-7b-instruct-q4": "qwen3-30b-a3b-fp8" };
 
 /** Workspace add-on actions are cut off at 30 s; everything (waits, retries, share, insert) must finish within this. */
 const ASK_ACTION_BUDGET_SEC = 26;
@@ -30,7 +30,7 @@ const ASK_MAX_ATTEMPTS = 4;
 const ASK_WARMING_MESSAGE =
   "The model is warming up. Wait about 30 seconds, then choose Ask and insert again. Nothing was billed.";
 const ASK_UNAVAILABLE_MESSAGE =
-  "This model is unavailable right now. Choose Qwen3.8 27B and try again.";
+  "This model is unavailable right now. Choose Qwen3 30B-A3B and try again.";
 
 function resolveAskModel(modelId) {
   const id = String(modelId || "").trim();
@@ -97,7 +97,7 @@ function isSlowAskModel(modelId) {
 
 function timeoutWarning(modelId) {
   if (!isSlowAskModel(modelId)) return "";
-  return "This model may not finish within the 30-second Docs limit. If it times out, try again or choose Qwen3.8 27B.";
+  return "This model may not finish within the 30-second Docs limit. If it times out, try again or choose Qwen3 30B-A3B.";
 }
 
 function clipSelection(text, cap) {

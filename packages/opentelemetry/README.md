@@ -4,7 +4,7 @@ OpenTelemetry instrumentation for Idemcore inference. `idemcore-opentelemetry` w
 
 - Sync and async calls through `httpx` to `https://api.idemcore.net/v1/chat/completions`.
 - `temperature=0.0` is enforced on every request.
-- Hosted models: `qwen3.8-27b-idna` (default), `qwen3.6-35b-a3b-idna`, `gpt-oss-120b`.
+- Hosted models: `qwen3-30b-a3b-fp8` (default), `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`.
 - Thread-safe `ReceiptLedger`, optional JSONL `receipt_log_path`, offline Ed25519 + canonical SHA-256 `verify_receipt()`.
 - Works with `opentelemetry-api` / `opentelemetry-sdk`; without them a small built-in in-memory tracer keeps the same span API.
 

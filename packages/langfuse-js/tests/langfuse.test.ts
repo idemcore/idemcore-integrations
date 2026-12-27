@@ -50,7 +50,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -63,7 +63,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -123,7 +123,7 @@ describe("IdemcoreLangfuseClient happy path", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(calls[0]!.body.temperature).toBe(0);
     expect(result.content).toBe("Hello");
     expect(result.receiptVerified).toBe(true);
@@ -135,7 +135,7 @@ describe("IdemcoreLangfuseClient happy path", () => {
     const g = gen(lf);
     expect(g.ended).toBe(true);
     expect(g.fields.output).toBe("Hello");
-    expect(g.fields.model).toBe("qwen3.8-27b-idna");
+    expect(g.fields.model).toBe("qwen3-30b-a3b-fp8");
     expect(g.metadata[META_RECEIPT_PRESENT]).toBe(true);
     expect(g.metadata[META_RECEIPT_SHA256]).toBe(computeReceiptSha256(receipt));
     expect(g.metadata[META_RECEIPT_VERIFIED]).toBe(true);
@@ -593,7 +593,7 @@ describe("ReceiptLedger, JSONL log and verifyReceipt", () => {
   it("records receipts in memory", () => {
     const { receipt } = makeSignedReceipt();
     const ledger = new ReceiptLedger();
-    ledger.record(receipt, { responseId: "r1", model: "qwen3.8-27b-idna" });
+    ledger.record(receipt, { responseId: "r1", model: "qwen3-30b-a3b-fp8" });
     expect(ledger.size).toBe(1);
     expect(ledger.lastReceipt).toEqual(receipt);
     expect(ledger.receiptEntries[0]!.receiptSha256).toBe(computeReceiptSha256(receipt));

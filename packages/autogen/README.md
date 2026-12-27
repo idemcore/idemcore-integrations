@@ -7,9 +7,9 @@ Microsoft AutoGen (`autogen_core.models.ChatCompletionClient`) wrapper for the [
 - Implements `autogen_core.models.ChatCompletionClient` (`create`, `create_stream`, `close`, `actual_usage`, `total_usage`, `count_tokens`, `remaining_tokens`, `model_info`, `capabilities`).
 - Calls Idemcore's OpenAI-compatible `POST /v1/chat/completions` endpoint with greedy decoding (`temperature=0.0`).
 - Supports Idemcore's live models:
-  - `qwen3.8-27b-idna` (default)
-  - `qwen3.6-35b-a3b-idna`
-  - `gpt-oss-120b`
+  - `qwen3-30b-a3b-fp8` (default)
+  - `qwen3-coder-30b-a3b-fp8`
+  - `qwen3-vl-30b-a3b-fp8`
 - Full tool-calling support (`Tool`, `ToolSchema`, `FunctionCall`, `FunctionExecutionResultMessage`) for both `create()` and `create_stream()`, plus JSON mode and Pydantic structured outputs.
 - Thread-safe `ReceiptLedger` recording every turn's signed Idemcore receipt (`last_receipt`, `receipts`, `receipt_entries`).
 - Offline Ed25519 signature and canonical SHA-256 verification via `verify_receipt()`.
@@ -32,7 +32,7 @@ from idemcore_autogen import IdemcoreChatCompletionClient, verify_receipt
 
 async def main() -> None:
     async with IdemcoreChatCompletionClient(
-        model="qwen3.8-27b-idna",
+        model="qwen3-30b-a3b-fp8",
         api_key=os.environ["IDEMCORE_API_KEY"],
     ) as client:
         result = await client.create(

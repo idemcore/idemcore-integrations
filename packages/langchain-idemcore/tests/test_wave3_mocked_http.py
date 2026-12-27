@@ -36,7 +36,7 @@ def _b64u(raw: bytes) -> str:
 
 def make_signed_receipt(
     *,
-    model_id: str = "qwen3.8-27b-idna",
+    model_id: str = "qwen3-30b-a3b-fp8",
     messages: list[dict[str, str]] | None = None,
     output_text: str = "Red, blue, and yellow.",
     receipt_id: str = "rcpt_0123456789abcdef01234567",
@@ -129,7 +129,7 @@ def _api_payload(
 
 def test_default_base_url_and_live_models() -> None:
     assert DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert LIVE_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert LIVE_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     llm = ChatIdemcore(api_key=TEST_BEARER_TOKEN)
     assert llm.base_url == "https://api.idemcore.net/v1"
 
@@ -196,7 +196,7 @@ def test_tampered_receipt_fails_verification_and_verify_receipts_flag(
     def fake_urlopen(req: urllib.request.Request, timeout: float = 120.0) -> _FakeHTTPResponse:
         return _FakeHTTPResponse(
             _api_payload(
-                model_id="qwen3.8-27b-idna",
+                model_id="qwen3-30b-a3b-fp8",
                 content=answer,
                 receipt=tampered,
                 salt=salt,
@@ -205,12 +205,12 @@ def test_tampered_receipt_fails_verification_and_verify_receipts_flag(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
-    llm = ChatIdemcore(model="qwen3.8-27b-idna", api_key=TEST_BEARER_TOKEN)
+    llm = ChatIdemcore(model="qwen3-30b-a3b-fp8", api_key=TEST_BEARER_TOKEN)
     msg = llm.invoke([HumanMessage(content="Verify this")])
     assert verify_langchain_receipt(msg, keys=[pub_jwk], messages=wire).ok is False
 
     strict_llm = ChatIdemcore(
-        model="qwen3.8-27b-idna",
+        model="qwen3-30b-a3b-fp8",
         api_key=TEST_BEARER_TOKEN,
         verify_receipts=True,
         trusted_keys=[pub_jwk],
@@ -231,6 +231,6 @@ def test_http_401_raises_authentication_error(monkeypatch: pytest.MonkeyPatch) -
         )
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    llm = ChatIdemcore(model="qwen3.8-27b-idna", api_key=TEST_BEARER_TOKEN)
+    llm = ChatIdemcore(model="qwen3-30b-a3b-fp8", api_key=TEST_BEARER_TOKEN)
     with pytest.raises(AuthenticationError):
         llm.invoke([HumanMessage(content="hi")])

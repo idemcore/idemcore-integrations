@@ -52,7 +52,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -65,7 +65,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -109,7 +109,7 @@ describe("package exports", () => {
   });
 
   it("lists the 3 hosted models", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 });
 
@@ -126,7 +126,7 @@ describe("IdemcoreLangsmithClient happy path", () => {
     expect(result.scoreValue).toBe(1.0);
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(calls[0]!.body.stream).toBe(false);
 
     const run = lastRun(ls);
@@ -410,12 +410,12 @@ describe("client targets", () => {
     const { receipt } = makeSignedReceipt();
     const ls = new FallbackLangsmithClient();
     recordReceiptInLangsmith(ls, receipt, {
-      model: "gpt-oss-120b",
+      model: "qwen3-vl-30b-a3b-fp8",
       responseId: "chatcmpl-9",
       extraMetadata: { team: "qa", api_key: "should-not-appear", [KEY_RECEIPT_VERIFIED]: false },
     });
     const meta = ls.runMetadata(lastRun(ls).id);
-    expect(meta["idemcore.model"]).toBe("gpt-oss-120b");
+    expect(meta["idemcore.model"]).toBe("qwen3-vl-30b-a3b-fp8");
     expect(meta["idemcore.response_id"]).toBe("chatcmpl-9");
     expect(meta.team).toBe("qa");
     expect(meta.api_key).toBeUndefined();
@@ -547,7 +547,7 @@ describe("ledger, JSONL log, and offline verification", () => {
   it("ReceiptLedger records entries and verifies offline", () => {
     const { receipt } = makeSignedReceipt();
     const ledger = new ReceiptLedger();
-    ledger.record(receipt, { responseId: "r1", model: "qwen3.8-27b-idna" });
+    ledger.record(receipt, { responseId: "r1", model: "qwen3-30b-a3b-fp8" });
     expect(ledger.lastReceipt).toEqual(receipt);
     const v = verifyReceipt(ledger.lastReceipt);
     expect(v.valid).toBe(true);

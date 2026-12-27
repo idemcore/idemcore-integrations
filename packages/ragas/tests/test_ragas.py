@@ -32,7 +32,7 @@ OTHER_KEY = Ed25519PrivateKey.generate()
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "output_sha256": f"{n:064x}",
         "public_key": PUB_B64,
@@ -131,7 +131,7 @@ def test_version_and_subclass():
 
 def test_defaults_and_endpoint():
     llm = make_llm(Recorder())
-    assert llm.model_id == "qwen3.8-27b-idna"
+    assert llm.model_id == "qwen3-30b-a3b-fp8"
     assert llm.endpoint == "https://api.idemcore.net/v1/chat/completions"
     assert llm.temperature == 0.0
     assert llm.multiple_completion_supported is True
@@ -176,14 +176,14 @@ def test_generate_text_str_prompt():
     req = rec.requests[0]
     assert req["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert req["body"]["messages"] == [{"role": "user", "content": "What is a receipt?"}]
-    assert req["body"]["model"] == "qwen3.8-27b-idna"
+    assert req["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert req["body"]["temperature"] == 0.0
     assert req["body"]["stream"] is False
     assert req["headers"]["authorization"] == "Bearer test-key"
     assert result.generations[0][0].text == "answer: What is a receipt?"
     assert result.generations[0][0].generation_info["finish_reason"] == "stop"
     out = result.llm_output
-    assert out["model_name"] == "qwen3.8-27b-idna"
+    assert out["model_name"] == "qwen3-30b-a3b-fp8"
     assert out["token_usage"]["total_tokens"] == 5
     assert out["idemcore_receipt"]["receipt"] == make_receipt()
     assert out["idemcore_receipt"]["receipt_sha256"] == compute_receipt_sha256(make_receipt())
@@ -233,7 +233,7 @@ def test_stop_argument_overrides():
     assert rec.requests[0]["body"]["stop"] == ["A", "B"]
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models(model):
     rec = Recorder()
     result = make_llm(rec, model=model).generate_text("x")
@@ -435,7 +435,7 @@ def test_ledger_properties_and_clear():
     llm.generate_text("a")
     assert isinstance(llm.ledger, ReceiptLedger)
     assert llm.last_receipt_entry.receipt == make_receipt(1)
-    assert llm.receipt_entries[0].model == "qwen3.8-27b-idna"
+    assert llm.receipt_entries[0].model == "qwen3-30b-a3b-fp8"
     assert len(llm.ledger) == 1
     llm.clear_receipts()
     assert llm.receipts == []

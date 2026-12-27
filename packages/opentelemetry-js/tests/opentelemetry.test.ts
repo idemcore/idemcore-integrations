@@ -55,7 +55,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -68,7 +68,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -133,15 +133,15 @@ describe("IdemcoreTracedClient happy path", () => {
 
     expect(tracer.spans).toHaveLength(1);
     const span = tracer.spans[0]! as FallbackSpan;
-    expect(span.name).toBe("chat qwen3.8-27b-idna");
+    expect(span.name).toBe("chat qwen3-30b-a3b-fp8");
     expect(span.ended).toBe(true);
     const a = span.attributes;
     expect(a["gen_ai.system"]).toBe("idemcore");
     expect(a["gen_ai.operation.name"]).toBe("chat");
-    expect(a["gen_ai.request.model"]).toBe("qwen3.8-27b-idna");
+    expect(a["gen_ai.request.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(a["gen_ai.request.temperature"]).toBe(0);
     expect(a["gen_ai.response.id"]).toBe("chatcmpl-1");
-    expect(a["gen_ai.response.model"]).toBe("qwen3.8-27b-idna");
+    expect(a["gen_ai.response.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(a["gen_ai.response.finish_reasons"]).toEqual(["stop"]);
     expect(a["gen_ai.usage.input_tokens"]).toBe(11);
     expect(a["gen_ai.usage.output_tokens"]).toBe(7);
@@ -181,7 +181,7 @@ describe("IdemcoreTracedClient happy path", () => {
       expect(result.receiptVerified).toBe(true);
       expect(attrsOf(tracer.spans[0])["gen_ai.request.model"]).toBe(model);
     }
-    expect(IDEMCORE_MODELS).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect(IDEMCORE_MODELS).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 
   it("rejects unknown models unless allowUnknownModel is set", async () => {
@@ -497,7 +497,7 @@ describe("OpenTelemetry compatibility", () => {
     expect(result.content).toBe("real");
     const spans = exporter.getFinishedSpans();
     expect(spans).toHaveLength(1);
-    expect(spans[0]!.name).toBe("chat qwen3.8-27b-idna");
+    expect(spans[0]!.name).toBe("chat qwen3-30b-a3b-fp8");
     expect(spans[0]!.attributes["gen_ai.system"]).toBe("idemcore");
     expect(spans[0]!.attributes["gen_ai.request.temperature"]).toBe(0);
     expect(spans[0]!.attributes["gen_ai.usage.output_tokens"]).toBe(7);

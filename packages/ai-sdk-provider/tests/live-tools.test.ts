@@ -7,7 +7,7 @@ import { createIdemcore } from "../src/provider.js";
 import type { IdemcoreReceiptMetadata } from "../src/receipt.js";
 
 const skip = !process.env.IDEMCORE_API_KEY;
-const MODEL = process.env.IDEMCORE_TOOL_MODEL ?? "qwen3.6-35b-a3b-idna";
+const MODEL = process.env.IDEMCORE_TOOL_MODEL ?? "qwen3-coder-30b-a3b-fp8";
 const HANOI = "What is the weather in Hanoi right now?";
 const RESULT = { city: "Hanoi", temp_c: 24, condition: "light rain" };
 

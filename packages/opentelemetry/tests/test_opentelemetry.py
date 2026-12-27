@@ -43,7 +43,7 @@ except Exception:  # noqa: BLE001
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -155,7 +155,7 @@ def all_recorded_text(span: Any) -> str:
 def test_version_and_exports():
     assert io.__version__ == "0.1.0"
     assert io.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert io.SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert io.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert io.OTEL_AVAILABLE is SDK_AVAILABLE or io.OTEL_AVAILABLE
 
 
@@ -170,7 +170,7 @@ def test_backend_matches_environment():
 def test_defaults_and_endpoint():
     c = SpanCollector()
     client = make_client(Recorder(), c)
-    assert client.model == "qwen3.8-27b-idna"
+    assert client.model == "qwen3-30b-a3b-fp8"
     assert client.endpoint == "https://api.idemcore.net/v1/chat/completions"
     assert client.temperature == 0.0
     assert client.server_address == "api.idemcore.net"
@@ -221,13 +221,13 @@ def test_chat_emits_genai_and_receipt_attributes():
     assert len(spans) == 1
     span = spans[0]
     attrs = dict(span.attributes)
-    assert span.name == "chat qwen3.8-27b-idna"
+    assert span.name == "chat qwen3-30b-a3b-fp8"
     assert attrs["gen_ai.system"] == "idemcore"
     assert attrs["gen_ai.operation.name"] == "chat"
-    assert attrs["gen_ai.request.model"] == "qwen3.8-27b-idna"
+    assert attrs["gen_ai.request.model"] == "qwen3-30b-a3b-fp8"
     assert attrs["gen_ai.request.temperature"] == 0.0
     assert attrs["gen_ai.response.id"] == "chatcmpl-1"
-    assert attrs["gen_ai.response.model"] == "qwen3.8-27b-idna"
+    assert attrs["gen_ai.response.model"] == "qwen3-30b-a3b-fp8"
     assert list(attrs["gen_ai.response.finish_reasons"]) == ["stop"]
     assert attrs["gen_ai.usage.input_tokens"] == 3
     assert attrs["gen_ai.usage.output_tokens"] == 2
@@ -249,7 +249,7 @@ def test_temperature_always_zero():
     assert body["top_p"] == 0.5
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models(model):
     rec = Recorder()
     c = SpanCollector()
@@ -263,9 +263,9 @@ def test_per_call_model_stop_and_max_tokens():
     rec = Recorder()
     c = SpanCollector()
     client = make_client(rec, c, system_prompt="be brief")
-    client.chat([{"role": "user", "content": "q"}], model="gpt-oss-120b", stop="END", max_tokens=9)
+    client.chat([{"role": "user", "content": "q"}], model="qwen3-vl-30b-a3b-fp8", stop="END", max_tokens=9)
     body = rec.requests[0]["body"]
-    assert body["model"] == "gpt-oss-120b"
+    assert body["model"] == "qwen3-vl-30b-a3b-fp8"
     assert body["stop"] == ["END"]
     assert body["max_tokens"] == 9
     assert body["messages"][0] == {"role": "system", "content": "be brief"}
@@ -565,7 +565,7 @@ def test_instrument_idemcore_creates_and_rebinds():
     client.chat("again")
     assert len(c2.spans()) == 1
     with pytest.raises(IdemcoreConfigError):
-        instrument_idemcore(client, model="gpt-oss-120b")
+        instrument_idemcore(client, model="qwen3-vl-30b-a3b-fp8")
 
 
 def test_fallback_span_protocol():

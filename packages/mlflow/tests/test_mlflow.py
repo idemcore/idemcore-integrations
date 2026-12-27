@@ -37,7 +37,7 @@ DUMMY_KEY = "test-secret-key-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -146,7 +146,7 @@ def metric_values(mf: FallbackMlflowClient) -> list[float]:
 def test_version_and_exports():
     assert im.__version__ == "0.1.0"
     assert im.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert im.SUPPORTED_MODELS == ("qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b")
+    assert im.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     for name in (
         "IdemcoreMlflowClient",
         "record_receipt_in_mlflow",
@@ -168,7 +168,7 @@ def test_mlflow_available_flag_matches_environment():
 
 def test_defaults_and_endpoint():
     client = make_client(Recorder())
-    assert client.model == "qwen3.8-27b-idna"
+    assert client.model == "qwen3-30b-a3b-fp8"
     assert client.endpoint == "https://api.idemcore.net/v1/chat/completions"
     assert client.temperature == 0.0
 
@@ -216,7 +216,7 @@ def test_chat_request_shape_and_temperature_enforced():
     req = rec.requests[0]
     assert req["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert req["body"]["temperature"] == 0.0
-    assert req["body"]["model"] == "qwen3.8-27b-idna"
+    assert req["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert req["body"]["messages"] == [{"role": "user", "content": "hello"}]
     assert req["body"]["stream"] is False
     assert req["body"]["top_p"] == 0.5
@@ -228,7 +228,7 @@ def test_chat_request_shape_and_temperature_enforced():
     assert result.usage == {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_hosted_models(model):
     rec = Recorder()
     client = make_client(rec)
@@ -292,7 +292,7 @@ def test_tags_span_attributes_and_metric_verified():
     span = mf.spans[0]
     assert span.name == "idemcore.chat"
     assert span.attributes["idemcore.receipt.verified"] == "true"
-    assert span.attributes["gen_ai.request.model"] == "qwen3.8-27b-idna"
+    assert span.attributes["gen_ai.request.model"] == "qwen3-30b-a3b-fp8"
     assert span.attributes["gen_ai.request.temperature"] == 0.0
     assert span.outputs == "answer: hello"
     assert result.span is span

@@ -8,7 +8,7 @@ OpenAI Agents SDK (`openai-agents`) `ModelProvider` and `Model` wrapper for the 
 - Works with `Runner.run`, `Runner.run_streamed`, `RunConfig(model_provider=...)`, function tools, and agent handoffs.
 - Captures signed Idemcore receipts on every turn (non-streaming and SSE streaming) into a thread-safe `ReceiptLedger` (`last_receipt`, `receipts`, `receipt_entries`, `clear_receipts()`).
 - Includes an offline Ed25519 `verify_receipt()` helper with SHA-256 integrity checking.
-- Supports Idemcore's live models: `qwen3.8-27b-idna`, `qwen3.6-35b-a3b-idna`, and `gpt-oss-120b`.
+- Supports Idemcore's live models: `qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, and `qwen3-vl-30b-a3b-fp8`.
 
 ## Installation
 
@@ -37,7 +37,7 @@ def add_numbers(a: int, b: int) -> int:
 
 
 async def main() -> None:
-    provider = IdemcoreModelProvider(default_model="qwen3.8-27b-idna")
+    provider = IdemcoreModelProvider(default_model="qwen3-30b-a3b-fp8")
     agent = Agent(
         name="assistant",
         instructions="Use tools when helpful and answer concisely.",
@@ -71,7 +71,7 @@ from idemcore_openai_agents import IdemcoreModelProvider
 
 
 async def main() -> None:
-    provider = IdemcoreModelProvider(default_model="qwen3.6-35b-a3b-idna")
+    provider = IdemcoreModelProvider(default_model="qwen3-coder-30b-a3b-fp8")
     agent = Agent(name="streamer", instructions="Answer concisely.")
 
     streamed = Runner.run_streamed(
@@ -94,9 +94,9 @@ asyncio.run(main())
 Idemcore serves greedy decoding (`temperature=0`). Non-zero `temperature`, `top_p != 1`, `frequency_penalty != 0`, and `presence_penalty != 0` raise `ValueError`.
 
 Live model IDs:
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 ## Offline Receipt Verification
 

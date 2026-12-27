@@ -29,7 +29,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -50,7 +50,7 @@ function completion(
   return {
     id: "chatcmpl-1",
     object: "chat.completion",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     choices: [
       {
         index: 0,
@@ -121,17 +121,17 @@ describe("exports and id()", () => {
   });
 
   it("id() defaults to idemcore:<model>", () => {
-    expect(new IdemcoreProvider().id()).toBe("idemcore:qwen3.8-27b-idna");
+    expect(new IdemcoreProvider().id()).toBe("idemcore:qwen3-30b-a3b-fp8");
     expect(
-      new IdemcoreProvider({ config: { model: "gpt-oss-120b" } }).id(),
-    ).toBe("idemcore:gpt-oss-120b");
+      new IdemcoreProvider({ config: { model: "qwen3-vl-30b-a3b-fp8" } }).id(),
+    ).toBe("idemcore:qwen3-vl-30b-a3b-fp8");
   });
 
   it("id() uses the configured id", () => {
     expect(
       new IdemcoreProvider({
         id: "my-idemcore",
-        config: { model: "gpt-oss-120b" },
+        config: { model: "qwen3-vl-30b-a3b-fp8" },
       }).id(),
     ).toBe("my-idemcore");
   });
@@ -143,7 +143,7 @@ describe("configuration", () => {
     const res = await provider(fetchImpl).callApi("hi");
     expect(res.error).toBeUndefined();
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(
       (calls[0]!.init.headers as Record<string, string>).authorization,
     ).toBe("Bearer " + TEST_KEY);
@@ -168,9 +168,9 @@ describe("configuration", () => {
       expect(calls[0]!.body.model).toBe(m);
     }
     expect(IDEMCORE_MODELS).toEqual([
-      "qwen3.8-27b-idna",
-      "qwen3.6-35b-a3b-idna",
-      "gpt-oss-120b",
+      "qwen3-30b-a3b-fp8",
+      "qwen3-coder-30b-a3b-fp8",
+      "qwen3-vl-30b-a3b-fp8",
     ]);
   });
 
@@ -346,7 +346,7 @@ describe("receipts", () => {
       "chatcmpl-1",
     ]);
     expect(p.lastReceipt).toEqual(p.receipts[1]);
-    expect(p.lastReceiptEntry!.model).toBe("qwen3.8-27b-idna");
+    expect(p.lastReceiptEntry!.model).toBe("qwen3-30b-a3b-fp8");
     p.clearReceipts();
     expect(p.receipts).toEqual([]);
     expect(p.lastReceipt).toBeNull();
@@ -386,9 +386,9 @@ describe("receiptLogPath", () => {
     expect(lines.length).toBe(2);
     expect(lines[0].receipt).toEqual(receipt);
     expect(lines[0].receiptSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(lines[0].model).toBe("qwen3.8-27b-idna");
+    expect(lines[0].model).toBe("qwen3-30b-a3b-fp8");
     expect(lines[0].prompt).toBe("q1");
-    expect(lines[0].providerId).toBe("idemcore:qwen3.8-27b-idna");
+    expect(lines[0].providerId).toBe("idemcore:qwen3-30b-a3b-fp8");
     expect(lines[0].test).toEqual({
       evaluationId: "eval-1",
       testIdx: 0,

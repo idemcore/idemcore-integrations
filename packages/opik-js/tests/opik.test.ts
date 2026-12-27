@@ -48,7 +48,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -61,7 +61,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -101,7 +101,7 @@ describe("package exports", () => {
   });
 
   it("lists the 3 hosted models", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
   });
 });
 
@@ -118,7 +118,7 @@ describe("IdemcoreOpikClient happy path", () => {
     expect(r.receiptSha256).toBe(computeReceiptSha256(receipt));
     expect(calls[0]!.url).toBe("https://api.idemcore.net/v1/chat/completions");
     expect(calls[0]!.body.temperature).toBe(0);
-    expect(calls[0]!.body.model).toBe("qwen3.8-27b-idna");
+    expect(calls[0]!.body.model).toBe("qwen3-30b-a3b-fp8");
     expect(op.traces).toHaveLength(1);
     expect(op.spans).toHaveLength(1);
     const span = lastSpan(op);
@@ -518,7 +518,7 @@ describe("ledger, JSONL log, and offline verification", () => {
     expect(client.receipts).toHaveLength(2);
     expect(client.lastReceipt).toEqual(receipt);
     const ledger = new ReceiptLedger();
-    ledger.record(receipt, { responseId: "r1", model: "qwen3.8-27b-idna" });
+    ledger.record(receipt, { responseId: "r1", model: "qwen3-30b-a3b-fp8" });
     expect(verifyReceipt(ledger.lastReceipt).valid).toBe(true);
   });
 

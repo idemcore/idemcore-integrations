@@ -39,7 +39,7 @@ DUMMY_KEY = "test-secret-key-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -152,11 +152,11 @@ def logged_metrics(wb: FallbackWandbClient) -> list[float]:
 def test_version_and_exports() -> None:
     assert iw.__version__ == "0.1.0"
     assert iw.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert iw.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert iw.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert iw.SUPPORTED_MODELS == (
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     )
     assert isinstance(WANDB_AVAILABLE, bool)
 
@@ -197,10 +197,10 @@ def test_chat_sync_records_metadata_metric_and_table() -> None:
 
     assert result.content == "answer: hello"
     assert result.receipt_verified is True
-    assert result.model == "qwen3.8-27b-idna"
+    assert result.model == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert rec.requests[0]["body"]["temperature"] == 0.0
-    assert rec.requests[0]["body"]["model"] == "qwen3.8-27b-idna"
+    assert rec.requests[0]["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["headers"]["authorization"] == f"Bearer {DUMMY_KEY}"
 
     digest = compute_receipt_sha256(make_receipt())
@@ -209,7 +209,7 @@ def test_chat_sync_records_metadata_metric_and_table() -> None:
     assert run.summary["idemcore.receipt.verified"] is True
     assert run.summary["idemcore.receipt.key_id"] == "idemcore-key-1"
     assert "idemcore.receipt.reason" not in run.summary
-    assert run.config["idemcore.model"] == "qwen3.8-27b-idna"
+    assert run.config["idemcore.model"] == "qwen3-30b-a3b-fp8"
     assert run.config["idemcore.temperature"] == 0.0
     assert logged_metrics(wb) == [1.0]
     table = run.tables["idemcore_receipts"]
@@ -232,7 +232,7 @@ async def test_chat_async_works() -> None:
     await client.aclose()
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models_supported(model: str) -> None:
     rec = Recorder()
     client = make_client(rec, model=model)

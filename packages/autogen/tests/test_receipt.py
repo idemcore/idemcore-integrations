@@ -30,7 +30,7 @@ def _signed_receipt(
         "receipt_version": "r1",
         "receipt_id": receipt_id,
         "key_id": "idemcore-k1",
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "output_sha256": "b" * 64,
     }
     sig = priv.sign(canonical_json_bytes(body))
@@ -106,7 +106,7 @@ def test_receipt_ledger_thread_safety() -> None:
                 }
                 fields = extract_receipt_fields(payload)
                 ledger.record(
-                    model="qwen3.8-27b-idna",
+                    model="qwen3-30b-a3b-fp8",
                     response_id=f"resp_{tid}_{i}",
                     fields=fields,
                 )

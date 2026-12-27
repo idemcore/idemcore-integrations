@@ -21,11 +21,11 @@ import {
 import { recordReceiptOnGeneration, sanitizeMetadata } from "./recording.js";
 
 export const DEFAULT_BASE_URL = "https://api.idemcore.net/v1";
-export const DEFAULT_MODEL = "qwen3.8-27b-idna";
+export const DEFAULT_MODEL = "qwen3-30b-a3b-fp8";
 export const IDEMCORE_MODELS = [
-  "qwen3.8-27b-idna",
-  "qwen3.6-35b-a3b-idna",
-  "gpt-oss-120b",
+  "qwen3-30b-a3b-fp8",
+  "qwen3-coder-30b-a3b-fp8",
+  "qwen3-vl-30b-a3b-fp8",
 ] as const;
 export type IdemcoreModel = (typeof IDEMCORE_MODELS)[number];
 /** Every request is sent with this temperature. */
@@ -89,7 +89,7 @@ export interface IdemcoreLangfuseClientOptions {
   apiKey?: string;
   /** API base URL. Defaults to IDEMCORE_BASE_URL or https://api.idemcore.net/v1. */
   baseUrl?: string;
-  /** Default model. Defaults to qwen3.8-27b-idna. */
+  /** Default model. Defaults to qwen3-30b-a3b-fp8. */
   model?: string;
   /** Allow models outside IDEMCORE_MODELS (default false). */
   allowUnknownModel?: boolean;

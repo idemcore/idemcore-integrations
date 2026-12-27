@@ -40,7 +40,7 @@ DUMMY_KEY = "test-secret-key-value"
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
     payload = {
-        "model": "qwen3.8-27b-idna",
+        "model": "qwen3-30b-a3b-fp8",
         "seq": n,
         "key_id": "idemcore-key-1",
         "output_sha256": f"{n:064x}",
@@ -149,11 +149,11 @@ def metas(bt: FallbackBraintrustClient) -> list[dict[str, Any]]:
 def test_version_and_exports() -> None:
     assert ib.__version__ == "0.1.0"
     assert ib.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
-    assert ib.DEFAULT_MODEL == "qwen3.8-27b-idna"
+    assert ib.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert ib.SUPPORTED_MODELS == (
-        "qwen3.8-27b-idna",
-        "qwen3.6-35b-a3b-idna",
-        "gpt-oss-120b",
+        "qwen3-30b-a3b-fp8",
+        "qwen3-coder-30b-a3b-fp8",
+        "qwen3-vl-30b-a3b-fp8",
     )
     assert isinstance(BRAINTRUST_AVAILABLE, bool)
 
@@ -193,10 +193,10 @@ def test_chat_sync_records_metadata_and_score() -> None:
 
     assert result.content == "answer: hello"
     assert result.receipt_verified is True
-    assert result.model == "qwen3.8-27b-idna"
+    assert result.model == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["url"] == "https://api.idemcore.net/v1/chat/completions"
     assert rec.requests[0]["body"]["temperature"] == 0.0
-    assert rec.requests[0]["body"]["model"] == "qwen3.8-27b-idna"
+    assert rec.requests[0]["body"]["model"] == "qwen3-30b-a3b-fp8"
     assert rec.requests[0]["headers"]["authorization"] == f"Bearer {DUMMY_KEY}"
 
     digest = compute_receipt_sha256(make_receipt())
@@ -233,7 +233,7 @@ async def test_chat_async_works() -> None:
     await client.aclose()
 
 
-@pytest.mark.parametrize("model", ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"])
+@pytest.mark.parametrize("model", ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"])
 def test_all_models_supported(model: str) -> None:
     rec = Recorder()
     client = make_client(rec, model=model)

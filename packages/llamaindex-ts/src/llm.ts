@@ -26,10 +26,10 @@ import {
 } from "./receipt.js";
 
 export const DEFAULT_IDEMCORE_BASE_URL = "https://api.idemcore.net/v1";
-export const DEFAULT_IDEMCORE_MODEL = "qwen3.8-27b-idna";
+export const DEFAULT_IDEMCORE_MODEL = "qwen3-30b-a3b-fp8";
 
 /** Hosted Idemcore model identifiers. */
-export const IDEMCORE_MODELS = ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"] as const;
+export const IDEMCORE_MODELS = ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"] as const;
 
 export type IdemcoreModelId = (typeof IDEMCORE_MODELS)[number] | (string & {});
 
@@ -88,7 +88,7 @@ export type IdemcoreMessageOptions =
     };
 
 export interface IdemcoreLLMInput {
-  /** Model identifier. Defaults to qwen3.8-27b-idna. */
+  /** Model identifier. Defaults to qwen3-30b-a3b-fp8. */
   model?: IdemcoreModelId;
   /** API key. Defaults to IDEMCORE_API_KEY. */
   apiKey?: string;

@@ -16,7 +16,7 @@ import { IdemcoreModel } from "@idemcore/openai-agents";
 
 const model = new IdemcoreModel({
   apiKey: process.env.IDEMCORE_API_KEY,
-  model: "qwen3.8-27b-idna", // default
+  model: "qwen3-30b-a3b-fp8", // default
 });
 
 const agent = new Agent({ name: "assistant", instructions: "Be concise.", model });
@@ -30,9 +30,9 @@ A custom `fetch` implementation can be injected, which is convenient for tests.
 
 ### Models
 
-- `qwen3.8-27b-idna` (default)
-- `qwen3.6-35b-a3b-idna`
-- `gpt-oss-120b`
+- `qwen3-30b-a3b-fp8` (default)
+- `qwen3-coder-30b-a3b-fp8`
+- `qwen3-vl-30b-a3b-fp8`
 
 Every request is sent with `temperature: 0`. A `temperature` value passed to the constructor or through
 `modelSettings` is ignored, and `model.temperature` returns `0`.
@@ -49,7 +49,7 @@ import { IdemcoreModelProvider } from "@idemcore/openai-agents";
 const provider = new IdemcoreModelProvider({ apiKey: process.env.IDEMCORE_API_KEY });
 const runner = new Runner({ modelProvider: provider });
 
-const agent = new Agent({ name: "assistant", model: "idemcore/gpt-oss-120b" });
+const agent = new Agent({ name: "assistant", model: "idemcore/qwen3-vl-30b-a3b-fp8" });
 const result = await runner.run(agent, "Hello");
 console.log(result.finalOutput);
 console.log(provider.receipts.length);

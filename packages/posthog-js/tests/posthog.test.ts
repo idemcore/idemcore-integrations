@@ -61,7 +61,7 @@ function makeSignedReceipt(extra: Record<string, unknown> = {}) {
     schema_version: "r1",
     key_id: "ed25519-test-key",
     request_id: "req_001",
-    model: "qwen3.8-27b-idna",
+    model: "qwen3-30b-a3b-fp8",
     output_preview: "xin chao",
     public_key: rawPub.toString("base64url"),
     ...extra,
@@ -74,7 +74,7 @@ function completion(
   content: string | null,
   receipt?: Record<string, unknown> | null,
   id = "chatcmpl-1",
-  model = "qwen3.8-27b-idna",
+  model = "qwen3-30b-a3b-fp8",
 ) {
   const body: Record<string, unknown> = {
     id,
@@ -138,10 +138,10 @@ describe("verifyReceipt", () => {
 });
 
 describe("client configuration", () => {
-  it("supports the three hosted models and defaults to qwen3.8-27b-idna", () => {
-    expect([...IDEMCORE_MODELS]).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna", "gpt-oss-120b"]);
+  it("supports the three hosted models and defaults to qwen3-30b-a3b-fp8", () => {
+    expect([...IDEMCORE_MODELS]).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8"]);
     const c = createIdemcorePostHogClient({ apiKey: TEST_KEY, fetch: idemcoreFetch().fn });
-    expect(c.model).toBe("qwen3.8-27b-idna");
+    expect(c.model).toBe("qwen3-30b-a3b-fp8");
     for (const m of IDEMCORE_MODELS) {
       expect(new IdemcorePostHogClient({ apiKey: TEST_KEY, model: m, fetch: idemcoreFetch().fn }).model).toBe(m);
     }
@@ -204,7 +204,7 @@ describe("chat and $ai_generation events", () => {
     expect(p.$ai_trace_id).toBe("trace-1");
     expect(p.$ai_span_id).toMatch(UUID_RE);
     expect(p.$ai_parent_id).toBe("parent-1");
-    expect(p.$ai_model).toBe("qwen3.8-27b-idna");
+    expect(p.$ai_model).toBe("qwen3-30b-a3b-fp8");
     expect(p.$ai_provider).toBe("idemcore");
     expect(p.$ai_input).toEqual([{ role: "user", content: "hello" }]);
     expect(p.$ai_output_choices).toEqual([{ role: "assistant", content: "xin chao" }]);
@@ -339,7 +339,7 @@ describe("chat and $ai_generation events", () => {
     );
     expect(p.$ai_trace_id).toBe("t-priv");
     expect(p.$ai_span_id).toMatch(UUID_RE);
-    expect(p.$ai_model).toBe("qwen3.8-27b-idna");
+    expect(p.$ai_model).toBe("qwen3-30b-a3b-fp8");
     expect(p.$ai_provider).toBe("idemcore");
     expect(p.$ai_http_status).toBe(200);
     expect(p["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
@@ -387,7 +387,7 @@ describe("PostHog targets", () => {
         captured.push(msg);
       },
     };
-    const out = await recordReceiptInPostHog(sdk, receipt, { distinctId: "u1", model: "qwen3.8-27b-idna" });
+    const out = await recordReceiptInPostHog(sdk, receipt, { distinctId: "u1", model: "qwen3-30b-a3b-fp8" });
     expect(out.written).toEqual(["capture"]);
     expect(captured[0].distinctId).toBe("u1");
     expect(captured[0].event).toBe("$ai_generation");
@@ -477,7 +477,7 @@ describe("PostHog targets", () => {
 describe("recordReceiptInPostHog options", () => {
   it("builds events directly and strict mode throws after emitting", async () => {
     const { receipt } = makeSignedReceipt();
-    const ev = buildAiGenerationEvent(receipt, verifyReceipt(receipt), { model: "gpt-oss-120b" });
+    const ev = buildAiGenerationEvent(receipt, verifyReceipt(receipt), { model: "qwen3-vl-30b-a3b-fp8" });
     expect(ev.event).toBe("$ai_generation");
     const rec = new FallbackPostHogRecorder();
     await expect(recordReceiptInPostHog(rec, null, { strictReceipts: true })).rejects.toBeInstanceOf(

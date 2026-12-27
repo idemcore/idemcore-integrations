@@ -12,10 +12,10 @@ Asking Idemcore requires a saved API key (`chat` and `receipts:read`). Console k
 accounts can create a key in the [console](https://console.idemcore.net/); they
 get $2 of trial credit, no card needed. Generation uses `privacy=hash_only`
 and creates a public share without plaintext. The default model is
-`qwen3.8-27b-idna`, with a short model picker and a timeout warning for
+`qwen3-30b-a3b-fp8`, with a short model picker and a timeout warning for
 larger models (Workspace add-on actions are limited to 30 seconds). The retired
 `qwen2.5-7b-instruct-q4` id is no longer offered; if an open card still sends
-it, the add-on uses `qwen3.8-27b-idna` and says so. On a cold-start
+it, the add-on uses `qwen3-30b-a3b-fp8` and says so. On a cold-start
 `503 warming_up` the add-on retries once (pause capped at 5 s) only when the
 retry still fits inside the 30-second limit; otherwise it shows "The model is
 warming up…" so the user can try again in about a minute.

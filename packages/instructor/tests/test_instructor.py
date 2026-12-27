@@ -31,7 +31,7 @@ PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 
 
 def make_receipt(n: int, **extra: Any) -> dict[str, Any]:
-    payload = {"model": "qwen3.8-27b-idna", "seq": n, "output_sha256": f"{n:064x}", **extra}
+    payload = {"model": "qwen3-30b-a3b-fp8", "seq": n, "output_sha256": f"{n:064x}", **extra}
     sig = KEY.sign(canonical_receipt_bytes(payload))
     return {**payload, "signature": base64.b64encode(sig).decode()}
 
@@ -116,7 +116,7 @@ def test_from_idemcore_returns_client_with_defaults():
     rec = Recorder([OK])
     c = sync_client(rec)
     assert isinstance(c, IdemcoreInstructorClient)
-    assert c.model == "qwen3.8-27b-idna"
+    assert c.model == "qwen3-30b-a3b-fp8"
     assert c.base_url == "https://api.idemcore.net/v1"
     assert str(c.openai_client.base_url).startswith("https://api.idemcore.net/v1")
     assert c.mode == Mode.TOOLS
@@ -173,9 +173,9 @@ def test_sync_create_all_models(model: str):
 
 def test_sync_default_model_used():
     rec = Recorder([OK])
-    c = sync_client(rec, model="gpt-oss-120b")
+    c = sync_client(rec, model="qwen3-vl-30b-a3b-fp8")
     c.create(response_model=User, messages=MSGS)
-    assert rec.requests[0]["model"] == "gpt-oss-120b"
+    assert rec.requests[0]["model"] == "qwen3-vl-30b-a3b-fp8"
 
 
 def test_sync_create_with_completion():
@@ -197,7 +197,7 @@ def test_sync_chat_completions_namespace():
         response_model=User, messages=MSGS
     )
     assert user2.name == "An" and completion.id == "chatcmpl-2"
-    assert [r["model"] for r in rec.requests] == ["qwen3.8-27b-idna"] * 2
+    assert [r["model"] for r in rec.requests] == ["qwen3-30b-a3b-fp8"] * 2
     assert all(r["temperature"] == 0.0 for r in rec.requests)
     assert len(c.receipts) == 2
 
@@ -229,7 +229,7 @@ def test_transport_forces_temperature_for_direct_sdk_calls():
     rec = Recorder([OK])
     c = sync_client(rec)
     c.openai_client.chat.completions.create(
-        model="qwen3.6-35b-a3b-idna", messages=MSGS, temperature=1.5
+        model="qwen3-coder-30b-a3b-fp8", messages=MSGS, temperature=1.5
     )
     assert rec.requests[0]["temperature"] == 0.0
     assert len(c.receipts) == 1
@@ -285,7 +285,7 @@ async def test_async_create_and_retry():
 async def test_async_create_with_completion_and_chat_namespace():
     rec = Recorder([OK])
     async with async_from_idemcore(
-        "test-key", http_client=rec.aio(), model="qwen3.6-35b-a3b-idna"
+        "test-key", http_client=rec.aio(), model="qwen3-coder-30b-a3b-fp8"
     ) as c:
         user, completion = await c.create_with_completion(response_model=User, messages=MSGS)
         assert user.name == "An" and completion.id == "chatcmpl-1"
@@ -295,7 +295,7 @@ async def test_async_create_with_completion_and_chat_namespace():
             response_model=User, messages=MSGS
         )
         assert completion2.id == "chatcmpl-3"
-    assert [r["model"] for r in rec.requests] == ["qwen3.6-35b-a3b-idna"] * 3
+    assert [r["model"] for r in rec.requests] == ["qwen3-coder-30b-a3b-fp8"] * 3
     assert all(r["temperature"] == 0.0 for r in rec.requests)
     assert len(c.receipts) == 3
     c.clear_receipts()
@@ -306,7 +306,7 @@ async def test_async_direct_sdk_call_temperature():
     rec = Recorder([OK])
     c = async_from_idemcore("test-key", http_client=rec.aio())
     await c.openai_client.chat.completions.create(
-        model="gpt-oss-120b", messages=MSGS, temperature=1.2
+        model="qwen3-vl-30b-a3b-fp8", messages=MSGS, temperature=1.2
     )
     assert rec.requests[0]["temperature"] == 0.0
     assert len(c.receipts) == 1
