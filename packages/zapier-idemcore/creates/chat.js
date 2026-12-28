@@ -127,7 +127,7 @@ module.exports = {
       {
         key: "maxTokens",
         required: false,
-        type: "number",
+        type: "integer",
         default: String(DEFAULT_MAX_TOKENS),
         helpText: "Maximum answer length in tokens (1-2048, default 512). Keep it at 1024 or less so the answer fits in Zapier's 30-second limit.",
       },
