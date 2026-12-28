@@ -79,7 +79,7 @@ const model = idemcore('qwen3-coder-30b-a3b-fp8');
 const model = idemcore.chat('qwen3-30b-a3b-fp8');
 ```
 
-Current hosted model ids include `qwen2.5-7b-instruct-q4`, `qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, and `qwen3-vl-30b-a3b-fp8`. See the [install guide](https://idemcore.net/integrations/ai-sdk) for the models available to your account. `qwen3-vl-30b-a3b-fp8` scales to zero when idle, so the first request after a quiet period can take about 36–90 seconds; pass `createIdemcore({ timeout: 180000 })` (or higher) for that model. The package default remains 120000 ms.
+Current hosted model ids include `qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`, and `gpt-oss-120b`. See the [install guide](https://idemcore.net/integrations/ai-sdk) for the models available to your account. `qwen3-vl-30b-a3b-fp8` scales to zero when idle, so the first request after a quiet period can take about 36–90 seconds; pass `createIdemcore({ timeout: 180000 })` (or higher) for that model. The package default remains 120000 ms.
 
 ## Examples
 

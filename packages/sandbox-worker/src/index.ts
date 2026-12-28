@@ -18,7 +18,7 @@ import {
   sandboxHeaders,
 } from "./http";
 
-export const MODEL_IDS = ["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna"] as const;
+export const MODEL_IDS = ["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8", "gpt-oss-120b"] as const;
 export const DEFAULT_MODEL = MODEL_IDS[0];
 export const MOCK_CONTENT = "Red, green and blue.";
 export const SCENARIOS = ["ok", "no_receipt", "unauthorized", "rate_limit", "warming_up"] as const;

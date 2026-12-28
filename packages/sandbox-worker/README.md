@@ -30,7 +30,7 @@ Live inference smoke tests still use a manual maintainer key requested from
 | Method | Path | Result |
 | --- | --- | --- |
 | `GET` | `/` or `/health` | JSON info: this is the non-production mock sandbox |
-| `GET` | `/v1/models` | OpenAI list of `qwen3.8-27b-idna` and `qwen3.6-35b-a3b-idna` |
+| `GET` | `/v1/models` | OpenAI list of `qwen3-30b-a3b-fp8`, `qwen3-coder-30b-a3b-fp8`, `qwen3-vl-30b-a3b-fp8`, and `gpt-oss-120b` |
 | `POST` | `/v1/chat/completions` | Deterministic mock completion |
 | `GET` | `/v1/sandbox/public-key` | Non-production test signing public key |
 | `GET` | `/.well-known/sandbox-jwks.json` | Same public key as a JWKS document |
@@ -200,13 +200,13 @@ curl -sS "$BASE/.well-known/sandbox-jwks.json"
 curl -sS -D - "$BASE/v1/chat/completions" \
   -H "Authorization: Bearer idemcore_sandbox_demo" \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen3.8-27b-idna","messages":[{"role":"user","content":"Name the three primary colours."}]}' \
+  -d '{"model":"qwen3-30b-a3b-fp8","messages":[{"role":"user","content":"Name the three primary colours."}]}' \
   -o /tmp/sandbox-ok.json
 
 curl -sS -D - "$BASE/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -H "X-Sandbox-Scenario: no_receipt" \
-  -d '{"model":"qwen3.8-27b-idna","messages":[{"role":"user","content":"ping"}]}'
+  -d '{"model":"qwen3-30b-a3b-fp8","messages":[{"role":"user","content":"ping"}]}'
 
 curl -sS -o /dev/null -w "%{http_code}\n" "$BASE/v1/chat/completions" \
   -H "Content-Type: application/json" -H "X-Sandbox-Scenario: unauthorized" \

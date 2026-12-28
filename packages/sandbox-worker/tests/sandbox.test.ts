@@ -61,14 +61,14 @@ function expectSandboxHeaders(response: Response): void {
 }
 
 describe("sandbox worker", () => {
-  it("GET /v1/models returns the two sandbox model ids", async () => {
+  it("GET /v1/models returns the current sandbox model ids", async () => {
     const { secret } = await ephemeralSigningSecret();
     const response = await call("/v1/models", { method: "GET", env: envWith(secret) });
     expect(response.status).toBe(200);
     expectSandboxHeaders(response);
     const body = (await response.json()) as { object: string; data: Array<{ id: string; object: string }> };
     expect(body.object).toBe("list");
-    expect(body.data.map((item) => item.id)).toEqual(["qwen3.8-27b-idna", "qwen3.6-35b-a3b-idna"]);
+    expect(body.data.map((item) => item.id)).toEqual(["qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8", "gpt-oss-120b"]);
     expect(body.data.every((item) => item.object === "model")).toBe(true);
   });
 
@@ -107,7 +107,7 @@ describe("sandbox worker", () => {
         Authorization: "Bearer idemcore_sandbox_demo",
       },
       body: JSON.stringify({
-        model: "qwen3.8-27b-idna",
+        model: "qwen3-30b-a3b-fp8",
         messages: [{ role: "user", content: "Name the three primary colours." }],
       }),
     });
@@ -123,7 +123,7 @@ describe("sandbox worker", () => {
     };
     expect(body.id).toBe("chatcmpl-mock-0001");
     expect(body.object).toBe("chat.completion");
-    expect(body.model).toBe("qwen3.8-27b-idna");
+    expect(body.model).toBe("qwen3-30b-a3b-fp8");
     expect(body.choices[0]?.message.content).toBe("Red, green and blue.");
     const receipt = body.idemcore.receipt;
     expect(receipt.receipt_version).toBe("r2");
@@ -161,7 +161,7 @@ describe("sandbox worker", () => {
     const { secret } = await ephemeralSigningSecret();
     const env = envWith(secret);
     const payload = JSON.stringify({
-      model: "qwen3.6-35b-a3b-idna",
+      model: "qwen3-coder-30b-a3b-fp8",
       messages: [{ role: "user", content: "ping" }],
     });
 
