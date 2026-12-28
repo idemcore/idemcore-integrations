@@ -4,13 +4,13 @@ const { assertSafeBaseUrl } = require("../auth_url");
 // Zapier stops an action after 30 seconds. Give up on the HTTP call well
 // before that so we can return a clear, retryable error instead of a hard kill.
 const REQUEST_TIMEOUT_MS = 24000;
-const DEFAULT_MODEL = "qwen3.8-27b-idna";
+const DEFAULT_MODEL = "qwen3-30b-a3b-fp8";
 const DEFAULT_MAX_TOKENS = 512;
 const MODEL_CHOICES = {
-  "qwen3.8-27b-idna": "qwen3.8-27b-idna (default, fastest)",
-  "qwen3.6-35b-a3b-idna": "qwen3.6-35b-a3b-idna",
+  "qwen3-30b-a3b-fp8": "qwen3-30b-a3b-fp8 (default)",
+  "qwen3-coder-30b-a3b-fp8": "qwen3-coder-30b-a3b-fp8",
+  "qwen3-vl-30b-a3b-fp8": "qwen3-vl-30b-a3b-fp8",
   "gpt-oss-120b": "gpt-oss-120b",
-  "qwen2.5-7b-instruct-q4": "qwen2.5-7b-instruct-q4",
 };
 const WARMING_DELAY_S = 90;
 const WARMING_MESSAGE =
@@ -122,7 +122,7 @@ module.exports = {
         type: "string",
         choices: MODEL_CHOICES,
         default: DEFAULT_MODEL,
-        helpText: "Model to use. Leave empty for qwen3.8-27b-idna. The first request after a quiet period or a model switch can take 1-2 minutes to warm up; Zapier retries automatically.",
+        helpText: "Model to use. Leave empty for qwen3-30b-a3b-fp8. If the model is temporarily unavailable, Zapier retries automatically.",
       },
       {
         key: "maxTokens",
@@ -134,7 +134,7 @@ module.exports = {
       { key: "privacy", required: false, type: "string", default: "hash_only", choices: { hash_only: "hash_only", full: "full" } },
     ],
     perform,
-    sample: { text: "hello", receipt_id: "rcpt_0123456789abcdef01234567", model: "qwen3.8-27b-idna", finish_reason: "stop", privacy: "hash_only" },
+    sample: { text: "hello", receipt_id: "rcpt_0123456789abcdef01234567", model: "qwen3-30b-a3b-fp8", finish_reason: "stop", privacy: "hash_only" },
   },
 };
 

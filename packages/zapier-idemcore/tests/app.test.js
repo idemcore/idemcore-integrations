@@ -99,3 +99,37 @@ test("chat rejects an out-of-range maxTokens with a clear message", async () => 
   );
   assert.ok(zapierCore.version);
 });
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+test("chat model list uses current commercial models and no retired ids", () => {
+  const chatDef = require("../creates/chat.js");
+  const modelField = chatDef.operation.inputFields.find((f) => f.key === "model");
+  assert.equal(chatModule._internals.DEFAULT_MODEL, "qwen3-30b-a3b-fp8");
+  assert.equal(modelField.default, "qwen3-30b-a3b-fp8");
+  assert.deepEqual(Object.keys(modelField.choices), [
+    "qwen3-30b-a3b-fp8",
+    "qwen3-coder-30b-a3b-fp8",
+    "qwen3-vl-30b-a3b-fp8",
+    "gpt-oss-120b",
+  ]);
+  assert.equal(chatDef.operation.sample.model, "qwen3-30b-a3b-fp8");
+  const root = path.join(__dirname, "..");
+  const retired = ["qwen3.8-" + "27b-idna", "qwen2.5-" + "7b-instruct-q4", "qwen3.6-" + "35b-a3b-idna", "mistral-" + "5-nano", "glm-" + "5.3-flash"];
+  const files = [];
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === "node_modules" || ent.name === "build") continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else files.push(full);
+    }
+  };
+  walk(root);
+  for (const file of files) {
+    if (file.endsWith(".png")) continue;
+    const text = fs.readFileSync(file, "utf8");
+    assert.equal(retired.some((id) => text.includes(id)), false, file);
+  }
+});
