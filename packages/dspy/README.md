@@ -48,6 +48,10 @@ assert verification.ok
 - **Thread-safe `ReceiptLedger`**: inspect `lm.last_receipt`, `lm.last_receipt_entry`, `lm.receipts`, `lm.receipt_entries`, or clear with `lm.clear_receipts()`.
 - **Offline Ed25519 verification**: `verify_receipt(receipt, public_key=...)` checks canonical JSON SHA-256 and the Ed25519 signature without network access.
 
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
+
 ## License
 
 Apache-2.0. See [LICENSE](./LICENSE).

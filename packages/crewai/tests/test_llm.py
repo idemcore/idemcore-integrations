@@ -19,22 +19,18 @@ from idemcore_crewai import (
     LIVE_MODELS,
     IdemcoreAPIError,
     IdemcoreLLM,
-    canonical_json_bytes,
     verify_receipt,
 )
 
+from receipt_support import SIGNING_KEY, b64u, receipt_body, sign_body
+
 
 def _signed_receipt(receipt_id: str = "rcpt_turn_1") -> tuple[dict[str, Any], Ed25519PrivateKey]:
-    priv = Ed25519PrivateKey.generate()
-    unsigned = {
-        "receipt_id": receipt_id,
-        "receipt_version": "r1",
-        "model": DEFAULT_MODEL,
-        "key_id": "kid_1",
-    }
-    sig = priv.sign(canonical_json_bytes(unsigned))
+    priv = SIGNING_KEY
+    unsigned = receipt_body(priv, receipt_id=receipt_id, model=DEFAULT_MODEL)
+    sig = sign_body(priv, unsigned)
     receipt = dict(unsigned)
-    receipt["signature"] = sig.hex()
+    receipt["signature"] = b64u(sig)
     return receipt, priv
 
 

@@ -128,6 +128,10 @@ result = verify_receipt(receipt, expected_sha256=receipt_sha256)
 - `qwen3-coder-30b-a3b-fp8`
 - `qwen3-vl-30b-a3b-fp8`
 
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
+
 ## License
 
 Apache-2.0

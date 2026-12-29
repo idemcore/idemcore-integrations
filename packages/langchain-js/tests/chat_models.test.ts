@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign, createPublicKey } from "node:crypto";
+import { createPublicKey } from "node:crypto";
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
@@ -13,6 +13,9 @@ import {
   verifyReceipt,
   IDEMCORE_MODELS,
 } from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 const FENCE = "\x60\x60\x60";
@@ -20,18 +23,14 @@ const FENCE = "\x60\x60\x60";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  const sig = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey);
+    finish_reason: "xin chao",
+    ...extra,});
+  const sig = signBody(privateKey, receipt);
   receipt.signature = sig.toString("base64url");
   return { receipt, publicKey, rawPub };
 }
@@ -415,10 +414,10 @@ describe("receipts", () => {
     const ok = verifyReceipt(receipt);
     expect(ok.valid).toBe(true);
     expect(ok.reason).toBe("ok");
-    expect(ok.keyId).toBe("ed25519-test-key");
+    expect(ok.keyId).toBe(TEST_KEY_ID);
     expect(verifyReceipt(receipt, { expectedSha256: computeReceiptSha256(receipt) }).valid).toBe(true);
 
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     expect(verifyReceipt(tampered).reason).toBe("invalid_signature");
     expect(verifyReceipt(receipt, { expectedSha256: "00".repeat(32) }).reason).toBe("sha256_mismatch");
   });
@@ -429,7 +428,7 @@ describe("receipts", () => {
     expect(verifyReceipt({}).reason).toBe("missing_receipt");
     const { signature: _s, ...noSig } = receipt;
     expect(verifyReceipt(noSig).reason).toBe("missing_signature");
-    const { public_key: _p, ...noKey } = receipt;
+    const noKey = { ...receipt, key_id: "ed25519:" + "0".repeat(16) };
     expect(verifyReceipt(noKey).reason).toBe("missing_public_key");
     expect(verifyReceipt({ ...receipt, signature: "zz" }).reason).toBe("invalid_signature_encoding");
   });

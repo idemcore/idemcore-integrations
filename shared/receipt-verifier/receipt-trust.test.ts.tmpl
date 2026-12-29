@@ -1,0 +1,100 @@
+// Receipt verification follows the Idemcore SDK trust rules.
+// Generated from shared/receipt-verifier/receipt-trust.test.ts.tmpl.
+import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { verifyReceipt } from "__MOD__";
+
+type Body = Record<string, unknown>;
+
+// Public production receipt from idemcore/idemcore-verifier (tests/fixtures/vlm_image_receipt_0.json).
+const PRODUCTION: Body = __FIXTURE__;
+// Public production image receipt from idemcore/idemcore-js (test/fixtures/vlm_image_receipt.json).
+const PRODUCTION_IMAGE: Body = __FIXTURE2__;
+const DOMAIN = "idemcore-receipt/r1\n";
+
+const production = (): Body => structuredClone(PRODUCTION);
+const newKey = (): KeyObject => generateKeyPairSync("ed25519").privateKey;
+const raw = (key: KeyObject): Buffer => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const kid = (key: KeyObject): string => "ed25519:" + createHash("sha256").update(raw(key)).digest("hex").slice(0, 16);
+const body = (key: KeyObject): Body => ({ ...production(), key_id: kid(key) });
+
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+  if (v !== null && typeof v === "object") {
+    const o = v as Body;
+    return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + canonical(o[k])).join(",") + "}";
+  }
+  return JSON.stringify(v);
+}
+
+function signed(b: Body, key: KeyObject, domain = DOMAIN): Body {
+  const { signature: _s, ...rest } = b;
+  return { ...rest, signature: sign(null, Buffer.from(domain + canonical(rest)), key).toString("base64url") };
+}
+
+const ok = (r: Body, key?: KeyObject): boolean =>
+  (key ? verifyReceipt(r, { publicKey: raw(key) }) : verifyReceipt(r)).valid;
+
+describe("receipt trust", () => {
+  it("verifies a production receipt with the default keys", () => {
+    expect(ok(production())).toBe(true);
+  });
+
+  it("verifies a production image receipt with the default keys", () => {
+    expect((PRODUCTION_IMAGE.attachments as Body[])[0]!.name).toBeTruthy();
+    expect(ok(structuredClone(PRODUCTION_IMAGE))).toBe(true);
+  });
+
+  it("rejects a self-signed receipt with an embedded public key", () => {
+    const key = newKey();
+    const embedded = raw(key).toString("base64url");
+    expect(ok(signed({ ...body(key), public_key: embedded }, key))).toBe(false);
+    expect(ok(signed({ model: "m", key_id: "k", public_key: embedded }, key, ""))).toBe(false);
+    expect(ok(signed(body(key), key))).toBe(false);
+    expect(ok(signed(production(), key))).toBe(false);
+  });
+
+  it("uses a configured key in place of the default keys", () => {
+    const key = newKey();
+    expect(ok(signed(body(key), key), key)).toBe(true);
+    expect(ok(production(), key)).toBe(false);
+    expect(ok(signed(body(key), key), newKey())).toBe(false);
+  });
+
+  it("rejects a signature without the domain prefix", () => {
+    const key = newKey();
+    expect(ok(signed(body(key), key, ""), key)).toBe(false);
+  });
+
+  it("rejects a tampered body", () => {
+    const key = newKey();
+    expect(ok({ ...production(), output_tokens: 3 })).toBe(false);
+    expect(ok({ ...signed(body(key), key), model_id: "other" }, key)).toBe(false);
+  });
+
+  it.each(["r0", "r3", "r99", ""])("rejects unknown version %j", (version) => {
+    const key = newKey();
+    expect(ok(signed({ ...body(key), receipt_version: version }, key), key)).toBe(false);
+  });
+
+  it("enforces the schema and signature encoding", () => {
+    const key = newKey();
+    expect(ok(signed({ ...body(key), extra: "x" }, key), key)).toBe(false);
+    expect(ok(signed({ ...body(key), privacy: "private" }, key), key)).toBe(false);
+    const r = signed(body(key), key);
+    const bytes = Buffer.from(r.signature as string, "base64url");
+    expect(ok({ ...r, signature: bytes.toString("hex") }, key)).toBe(false);
+    expect(ok({ ...r, signature: r.signature + "==" }, key)).toBe(false);
+  });
+
+  it.each(["r1", "r2"])("verifies format %s", (version) => {
+    const key = newKey();
+    const { log_format: _f, log_chain: _c, attachments: _a, ...rest } = body(key);
+    const b: Body = { ...rest, receipt_version: version, chain_digest: "a".repeat(64), chain_check: "b".repeat(16) };
+    if (version === "r1") {
+      b.seed = b.variant;
+      delete b.variant;
+    }
+    expect(ok(signed(b, key), key)).toBe(true);
+  });
+});

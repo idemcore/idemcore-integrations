@@ -25,29 +25,23 @@ from idemcore_agno import (
     IdemcoreConfigError,
     IdemcoreModel,
     ReceiptLedger,
-    canonical_receipt_bytes,
     merge_stream_tool_calls,
     messages_to_openai,
     verify_receipt,
 )
 
+from .receipt_support import SIGNING_KEY, receipt_body, sign_body
+
 TEST_KEY = "ic_test_key"
 
 
 def _make_signed_receipt(model: str = DEFAULT_MODEL) -> tuple[dict[str, Any], bytes]:
-    private_key = Ed25519PrivateKey.generate()
+    private_key = SIGNING_KEY
     public_raw = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
     )
-    receipt: dict[str, Any] = {
-        "schema_version": "r1",
-        "key_id": "ed25519-test-key",
-        "request_id": "req_001",
-        "model": model,
-        "output_preview": "hello",
-        "public_key": base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("="),
-    }
-    sig = private_key.sign(canonical_receipt_bytes(receipt))
+    receipt: dict[str, Any] = receipt_body(private_key, request_id="req_001", model=model, finish_reason="hello")
+    sig = sign_body(private_key, receipt)
     receipt["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return receipt, public_raw
 
@@ -568,7 +562,7 @@ def test_verify_receipt_valid():
 
 def test_verify_receipt_tampered_payload():
     receipt, _ = _make_signed_receipt()
-    receipt["output_preview"] = "tampered"
+    receipt["finish_reason"] = "tampered"
     result = verify_receipt(receipt)
     assert not result.valid and result.reason == "invalid_signature"
 
@@ -592,9 +586,9 @@ def test_verify_receipt_missing_signature():
 
 def test_verify_receipt_wrong_key():
     receipt, _ = _make_signed_receipt()
-    _, other_pub = _make_signed_receipt()
+    other_pub = Ed25519PrivateKey.generate().public_key().public_bytes_raw()
     result = verify_receipt(receipt, public_key=other_pub)
-    assert not result.valid and result.reason == "invalid_signature"
+    assert not result.valid and result.reason == "missing_public_key"
 
 
 # ---------------------------------------------------------------------- errors

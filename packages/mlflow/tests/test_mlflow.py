@@ -27,25 +27,19 @@ from idemcore_mlflow import (
     verify_receipt,
 )
 from idemcore_mlflow._mlflow import MLFLOW_AVAILABLE
-from idemcore_mlflow.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -144,7 +138,7 @@ def metric_values(mf: FallbackMlflowClient) -> list[float]:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports():
-    assert im.__version__ == "0.1.1"
+    assert im.__version__ == "0.1.2"
     assert im.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert im.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     for name in (
@@ -285,7 +279,7 @@ def test_tags_span_attributes_and_metric_verified():
     assert tags["idemcore.receipt.present"] == "true"
     assert tags["idemcore.receipt.sha256"] == compute_receipt_sha256(receipt)
     assert tags["idemcore.receipt.verified"] == "true"
-    assert tags["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert tags["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in tags
     assert metric_values(mf) == [1.0]
     assert len(mf.spans) == 1
@@ -322,7 +316,7 @@ def test_missing_or_malformed_receipt_records_zero(receipt, reason):
 
 def test_tampered_receipt_records_zero():
     bad = make_receipt()
-    bad["seq"] = 99
+    bad["seed"] = 99
     mf = FallbackMlflowClient()
     client = make_client(Recorder(receipt=bad), mlflow=mf)
     result = client.chat("hello")
@@ -371,7 +365,7 @@ def test_strict_receipts_records_then_raises(receipt):
 
 def test_strict_receipts_tampered_raises():
     bad = make_receipt()
-    bad["seq"] = 42
+    bad["seed"] = 42
     mf = FallbackMlflowClient()
     client = make_client(Recorder(receipt=bad), mlflow=mf, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
@@ -636,7 +630,7 @@ def test_no_secret_leakage_into_mlflow():
         )
         client.chat("hello")
         bad = make_receipt()
-        bad["seq"] = 5
+        bad["seed"] = 5
         client2 = make_client(
             Recorder(receipt=bad), mlflow=mf, strict_receipts=True, log_artifact=True
         )
@@ -743,5 +737,5 @@ def test_verify_receipt_offline():
     receipt = make_receipt()
     assert verify_receipt(receipt).valid
     assert verify_receipt(None).reason == "missing_receipt"
-    bad = dict(receipt, signature=base64.b64encode(b"\0" * 64).decode())
+    bad = dict(receipt, signature=b64u(b"\0" * 64))
     assert not verify_receipt(bad).valid

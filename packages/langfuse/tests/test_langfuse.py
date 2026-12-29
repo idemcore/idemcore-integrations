@@ -25,25 +25,19 @@ from idemcore_langfuse import (
     verify_receipt,
 )
 from idemcore_langfuse._langfuse import LANGFUSE_AVAILABLE
-from idemcore_langfuse.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -120,7 +114,7 @@ def dump(obj: Any) -> str:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports():
-    assert il.__version__ == "0.1.1"
+    assert il.__version__ == "0.1.2"
     assert il.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert il.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert il.LANGFUSE_AVAILABLE is LANGFUSE_AVAILABLE
@@ -250,7 +244,7 @@ def test_generation_metadata_and_score_verified():
     assert gen.metadata["idemcore_receipt_present"] is True
     assert gen.metadata["idemcore_receipt_sha256"] == compute_receipt_sha256(receipt)
     assert gen.metadata["idemcore_receipt_verified"] is True
-    assert gen.metadata["idemcore_receipt_key_id"] == "idemcore-key-1"
+    assert gen.metadata["idemcore_receipt_key_id"] == TEST_KEY_ID
     assert "idemcore_receipt_reason" not in gen.metadata
     assert len(gen.scores) == 1
     score = gen.scores[0]
@@ -281,7 +275,7 @@ def test_missing_receipt_records_zero_score():
 
 def test_tampered_receipt_records_zero_score():
     receipt = make_receipt()
-    receipt["output_sha256"] = "f" * 64
+    receipt["output_text_hash"] = "f" * 64
     client = make_client(Recorder(receipt=receipt))
     result = client.chat("hello")
     assert not result.receipt_verified
@@ -341,7 +335,7 @@ def test_strict_receipts_records_then_raises(receipt):
 
 def test_strict_receipts_tampered_raises():
     receipt = make_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     client = make_client(Recorder(receipt=receipt), strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
         client.chat("hello")
@@ -432,7 +426,7 @@ def test_no_secret_leakage_into_langfuse():
     client = make_client(Recorder(receipt=receipt), langfuse=lf, api_key=DUMMY_KEY)
     client.chat("hello")
     bad = make_receipt()
-    bad["seq"] = 5
+    bad["seed"] = 5
     client2 = make_client(Recorder(receipt=bad), langfuse=lf, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
         client2.chat("hello")
@@ -552,7 +546,7 @@ def test_duck_typed_v2_client():
     for upd in gen.updates:
         merged.update(upd.get("metadata", {}))
     assert merged["idemcore_receipt_verified"] is True
-    assert merged["idemcore_receipt_key_id"] == "idemcore-key-1"
+    assert merged["idemcore_receipt_key_id"] == TEST_KEY_ID
     assert lf.traces[0].scores[0]["name"] == "idemcore_receipt_verified"
     assert lf.traces[0].scores[0]["value"] == 1.0
     client.flush()
@@ -658,5 +652,5 @@ def test_verify_receipt_offline():
     receipt = make_receipt()
     assert verify_receipt(receipt).valid
     assert verify_receipt(None).reason == "missing_receipt"
-    bad = dict(receipt, signature=base64.b64encode(b"\0" * 64).decode())
+    bad = dict(receipt, signature=b64u(b"\0" * 64))
     assert not verify_receipt(bad).valid

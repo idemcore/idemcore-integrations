@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,6 @@ import {
   ReceiptLedger,
   buildFeedback,
   canonicalPayloadPath,
-  canonicalReceiptBytes,
   classifyTarget,
   computeReceiptSha256,
   createIdemcorePortkeyClient,
@@ -27,6 +26,9 @@ import {
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-idemcore-placeholder-value";
 const TEST_PK = "test-portkey-placeholder-value";
@@ -57,18 +59,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -201,7 +199,7 @@ describe("direct mode (manual / async feedback recording)", () => {
     expect(meta["idemcore.receipt.present"]).toBe(true);
     expect(meta["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
     expect(meta["idemcore.receipt.verified"]).toBe(true);
-    expect(meta["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(meta["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(meta["idemcore.receipt.reason"]).toBeUndefined();
     expect(meta["idemcore.temperature"]).toBe(0);
     expect(meta["idemcore.mode"]).toBe("direct");
@@ -457,7 +455,7 @@ describe("receipt failures", () => {
 
   it("records feedback value 0 for a tampered receipt", async () => {
     const { receipt } = makeSignedReceipt();
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const logger = new FallbackPortkeyLogger();
     const { fetchImpl } = jsonFetch([{ body: completion("x", tampered) }]);
     const r = await new IdemcorePortkeyClient({ apiKey: TEST_KEY, fetch: fetchImpl, portkeyLogger: logger }).chat("hi");
@@ -552,7 +550,7 @@ describe("payloads and redaction", () => {
     expect(content.public_key).toBeUndefined();
     expect(content.compute_device).toBeUndefined();
     expect(content.authorization).toBeUndefined();
-    expect(content.key_id).toBe("ed25519-test-key");
+    expect(content.key_id).toBe(TEST_KEY_ID);
   });
 
   it("does not include a payload by default", async () => {
@@ -630,7 +628,7 @@ describe("payloads and redaction", () => {
     const m = jsonFetch([{ body: completion("x") }]);
     const ml = new FallbackPortkeyLogger();
     await new IdemcorePortkeyClient({ apiKey: TEST_KEY, portkeyApiKey: TEST_PK, fetch: m.fetchImpl, portkeyLogger: ml, metadata: userMeta }).chat("hi");
-    const t = jsonFetch([{ body: completion("x", { ...receipt, output_preview: "tampered" }) }]);
+    const t = jsonFetch([{ body: completion("x", { ...receipt, finish_reason: "tampered" }) }]);
     await new IdemcorePortkeyClient({ apiKey: TEST_KEY, portkeyApiKey: TEST_PK, fetch: t.fetchImpl, portkeyLogger: ml, attachReceipts: true }).chat("hi");
     await new IdemcorePortkeyClient({ apiKey: TEST_KEY, portkeyApiKey: TEST_PK, fetch: m.fetchImpl, portkeyLogger: ml, strictReceipts: true })
       .chat("hi")
@@ -650,7 +648,7 @@ describe("payloads and redaction", () => {
       TEST_PK,
       "Bearer ",
       String(receipt.signature),
-      String(receipt.public_key),
+      "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
       "internal-compute-value",
       "node-secret",
       "leak-token",

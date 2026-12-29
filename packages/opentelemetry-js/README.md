@@ -110,7 +110,7 @@ console.log(check.valid, check.reason, check.keyId);
 
 - `verifyReceipts: true` (default): records `idemcore.receipt.verified` and adds an `idemcore.receipt.verification_failed` span event when the receipt is missing, malformed, or tampered.
 - `strictReceipts: true`: additionally sets the span status to error and throws `IdemcoreReceiptError`.
-- `publicKey`: pin a known Ed25519 public key instead of the key embedded in the receipt.
+- `publicKey`: use your own Ed25519 public key instead of the bundled Idemcore production keys.
 - `receiptLogPath: "receipts.jsonl"`: append one JSON line per call with the receipt and its verification outcome.
 
 ```ts
@@ -176,6 +176,10 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `publicKey` to trust your own key instead.
 
 ## License
 

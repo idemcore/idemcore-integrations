@@ -29,9 +29,10 @@ from idemcore_helicone import (
     sanitize_metadata,
     verify_receipt,
 )
-from idemcore_helicone.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-idemcore-secret-value"
@@ -39,16 +40,9 @@ DUMMY_HK = "test-helicone-secret-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -133,7 +127,7 @@ def snapshot(obj: Any) -> str:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert ih.__version__ == "0.1.0"
+    assert ih.__version__ == "0.1.1"
     for name in (
         "IdemcoreHeliconeClient",
         "record_receipt_in_helicone",
@@ -206,7 +200,7 @@ def test_direct_sync_records_properties_and_score() -> None:
     assert props["idemcore.receipt.present"] is True
     assert props["idemcore.receipt.sha256"] == compute_receipt_sha256(make_receipt())
     assert props["idemcore.receipt.verified"] is True
-    assert props["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert props["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in props
     assert result.score_value == 1.0
     assert result.scores == {"idemcore_receipt_verified": 1.0}
@@ -388,7 +382,7 @@ def test_missing_receipt_records_zero_score() -> None:
 
 def test_tampered_receipt_records_reason() -> None:
     bad = make_receipt()
-    bad["seq"] = 99
+    bad["seed"] = 99
     logger = FallbackHeliconeLogger()
     client = make_client(Recorder(receipt=bad), helicone_logger=logger)
     result = client.chat("t")
@@ -436,7 +430,7 @@ def test_strict_mode_passes_on_valid_receipt() -> None:
 
 def test_strict_proxy_mode_records_then_raises() -> None:
     bad = make_receipt()
-    bad["seq"] = 5
+    bad["seed"] = 5
     logger = FallbackHeliconeLogger()
     client = make_client(
         Recorder(receipt=bad),
@@ -478,7 +472,7 @@ def test_payload_stored_redacted() -> None:
     assert PUB_B64 not in text
     assert "signature" not in stored and "public_key" not in stored
     assert "authorization" not in stored and "compute_node" not in stored
-    assert stored["key_id"] == "idemcore-key-1"
+    assert stored["key_id"] == TEST_KEY_ID
 
 
 def test_no_payload_by_default() -> None:
@@ -534,7 +528,7 @@ def test_no_api_key_or_secret_leakage() -> None:
     direct_result = direct.chat("leak http", properties={"token": DUMMY_HK})
 
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     dict_target: dict[str, Any] = {}
     list_target: list[Any] = []
 
@@ -640,7 +634,7 @@ def test_verify_receipt_cases() -> None:
     assert verify_receipt(receipt).valid
     assert verify_receipt(None).reason == "missing_receipt"
     bad = dict(receipt)
-    bad["seq"] = 3
+    bad["seed"] = 3
     assert not verify_receipt(bad).valid
     digest = compute_receipt_sha256(receipt)
     assert verify_receipt(receipt, expected_sha256=digest).valid

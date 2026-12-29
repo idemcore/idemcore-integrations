@@ -25,23 +25,18 @@ from idemcore_deepeval import (
     verify_receipt,
 )
 from idemcore_deepeval._compat import DeepEvalLLMBase, DeepEvalMetricBase
-from idemcore_deepeval.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Verdict(BaseModel):
@@ -374,7 +369,7 @@ def test_verify_receipt_offline():
     receipt = make_receipt(8)
     assert verify_receipt(receipt).valid
     assert verify_receipt(receipt, public_key=PUB_B64).valid
-    tampered = {**receipt, "seq": 99}
+    tampered = {**receipt, "seed": 99}
     result = verify_receipt(tampered)
     assert not result.valid and result.reason == "invalid_signature"
     wrong_key = base64.b64encode(OTHER_KEY.public_key().public_bytes_raw()).decode()
@@ -437,7 +432,7 @@ def test_metric_fails_closed_on_malformed():
 
 
 async def test_metric_a_measure_fails_on_tampered():
-    tampered = {**make_receipt(11), "output_sha256": "ff" * 32}
+    tampered = {**make_receipt(11), "output_text_hash": "ff" * 32}
     metric = ReceiptMetric()
     assert await metric.a_measure({"idemcore_receipt": tampered}) == 0.0
     assert metric.success is False
@@ -519,7 +514,7 @@ def test_assert_valid_receipt_with_llm():
 
 
 def test_package_exports():
-    assert ide.__version__ == "0.1.1"
+    assert ide.__version__ == "0.1.2"
     assert set(ide.SUPPORTED_MODELS) == {
         "qwen3-30b-a3b-fp8",
         "qwen3-coder-30b-a3b-fp8",

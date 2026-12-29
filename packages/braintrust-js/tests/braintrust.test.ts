@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +15,6 @@ import {
   ReceiptLedger,
   artifactReceipt,
   canonicalArtifactPath,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcoreBraintrustClient,
   readReceiptLog,
@@ -31,6 +29,9 @@ import {
   KEY_RECEIPT_REASON,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -47,18 +48,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -136,7 +133,7 @@ describe("IdemcoreBraintrustClient happy path", () => {
     expect(meta[KEY_RECEIPT_PRESENT]).toBe(true);
     expect(meta[KEY_RECEIPT_SHA256]).toBe(computeReceiptSha256(receipt));
     expect(meta[KEY_RECEIPT_VERIFIED]).toBe(true);
-    expect(meta[KEY_RECEIPT_KEY_ID]).toBe("ed25519-test-key");
+    expect(meta[KEY_RECEIPT_KEY_ID]).toBe(TEST_KEY_ID);
     expect(meta[KEY_RECEIPT_REASON]).toBeUndefined();
     expect(meta["idemcore.model"]).toBe("qwen3-30b-a3b-fp8");
     expect(meta["idemcore.temperature"]).toBe(0);
@@ -234,7 +231,7 @@ describe("receipt failures", () => {
 
   it("records score 0.0 for a tampered receipt", async () => {
     const { receipt } = makeSignedReceipt();
-    receipt.output_preview = "changed";
+    receipt.finish_reason = "changed";
     const { fetchImpl } = jsonFetch([{ body: completion("Hello", receipt) }]);
     const bt = new FallbackBraintrustLogger();
     const client = new IdemcoreBraintrustClient({ apiKey: TEST_KEY, fetch: fetchImpl, braintrust: bt });
@@ -462,12 +459,13 @@ describe("no secret leakage into Braintrust", () => {
     const apiKey = "ick_" + "A".repeat(20);
     const { receipt } = makeSignedReceipt({
       note: "Authorization: Bearer " + apiKey,
+      public_key: "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
       authorization: "Bearer " + apiKey,
       compute_backend_id: "compute-internal-1",
       hardware_device: "dev-internal",
     });
     const sig = String(receipt.signature);
-    const pub = String(receipt.public_key);
+    const pub = "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg";
     const { fetchImpl } = jsonFetch([{ body: completion("Hello " + sig, receipt) }]);
     const bt = new FallbackBraintrustLogger();
     const client = new IdemcoreBraintrustClient({

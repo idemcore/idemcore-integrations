@@ -1,0 +1,40 @@
+{
+  "receipt_version": "r6-draft",
+  "receipt_id": "rcpt_b5e742f0542a25580e71f3f9",
+  "issued_at": "2026-12-26T00:39:17.849Z",
+  "tenant_id": "80f93930-4fd9-4537-872b-ced55eee46f3",
+  "model_id": "qwen3-vl-30b-a3b-fp8",
+  "weights_hash": "3a98c9a8e2659278516e5c73cb7ff4178a2c9f4fe28eea75a1136ccf5ab1509e",
+  "engine_version": "idemcore-n3-vlm-phase1b",
+  "engine_build": "0000000000000000000000000000000000000000000000000000000000000000",
+  "privacy": "hash_only",
+  "prompt_hash": "d24f6530f0d8bfc921e9d4cfeeab2230edd01b8cd2ac3ec30df71e7fda901d15",
+  "params_hash": "853b6c064d0152ed26915a48b86c60e6c3712dbc9f3f3c7719cf86ad230165f3",
+  "variant": 0,
+  "decoding": "greedy",
+  "prompt_tokens": 91,
+  "output_tokens": 9,
+  "output_token_hash": "74ecdbd1cb0bc1781c7d81a5f19ad471c197dc8782e62c2a95d438af07686003",
+  "log_format": "idemcore-log/v2",
+  "log_chain": "d9621e1b62897fdaeeab3b8cc5d47c7bd4a0aa41d45500e98ea9c3cab2fbd3f9",
+  "log_ref": "idemcore://logs/rcpt_b5e742f0542a25580e71f3f9",
+  "output_text_hash": "5f096ec3c80899d7ebb52a1c8a5f446738669494d5fdfad1efea82eda6bea6c3",
+  "finish_reason": "stop",
+  "input_commitment_sha256": "60a733be62791c187330e3e1ec05266ebe726cead373143f6fae5f6e221837a7",
+  "output_commitment_sha256": "f052866899b5c305d18555beb9fd7d4e436d7cb108bc2aa19d9d41e2c2f56e78",
+  "output_tokens_sha256": "6e54b7c50254a4ab1e3b5b63f3910badb998d0219c877c068fe6ef965c14a0f4",
+  "attachments": [
+    {
+      "id": "att_10ac76578a38568809e3828a",
+      "name": "image-1.png",
+      "sha256": "cebec26dcece5a62e6562a57691781a3f0c839cae25812c89c30125440a72a40",
+      "bytes": 1584,
+      "mime": "image/png",
+      "width": 320,
+      "height": 120,
+      "uploaded_at": "2026-12-26T00:39:16.573Z"
+    }
+  ],
+  "key_id": "ed25519:2fab59995ac55e4f",
+  "signature": "MXr-Qzg7UJAOWzxC2nxD1qt3o3RDVzxDMHpmoWDCXKspHASU-ot5pCfWe89qWm-EsZZxL9G9t9MR9cks3ZXgCQ"
+}

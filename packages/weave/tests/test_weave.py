@@ -31,25 +31,19 @@ from idemcore_weave import (
     verify_receipt,
 )
 from idemcore_weave._weave import WEAVE_AVAILABLE
-from idemcore_weave.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -131,7 +125,7 @@ def scores(wc: FallbackWeaveClient) -> list[float]:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert iw.__version__ == "0.1.0"
+    assert iw.__version__ == "0.1.1"
     assert iw.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert iw.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert iw.SUPPORTED_MODELS == (
@@ -207,7 +201,7 @@ def test_chat_sync_records_attributes_summary_and_feedback() -> None:
         assert meta["idemcore.receipt.present"] is True
         assert meta["idemcore.receipt.sha256"] == digest
         assert meta["idemcore.receipt.verified"] is True
-        assert meta["idemcore.receipt.key_id"] == "idemcore-key-1"
+        assert meta["idemcore.receipt.key_id"] == TEST_KEY_ID
         assert meta["idemcore.temperature"] == 0.0
         assert meta["idemcore.model"] == "qwen3-30b-a3b-fp8"
         assert "idemcore.receipt.reason" not in meta
@@ -330,7 +324,7 @@ def test_missing_receipt_records_zero_score() -> None:
 
 def test_tampered_receipt_records_reason() -> None:
     bad = make_receipt()
-    bad["seq"] = 999
+    bad["seed"] = 999
     wc = FallbackWeaveClient()
     client = make_client(Recorder(receipt=bad), weave_client=wc)
     result = client.chat("tampered")
@@ -358,7 +352,7 @@ def test_wrong_public_key_fails() -> None:
 
 def test_strict_mode_records_then_raises() -> None:
     bad = make_receipt()
-    bad["output_sha256"] = "f" * 64
+    bad["output_text_hash"] = "f" * 64
     wc = FallbackWeaveClient()
     client = make_client(Recorder(receipt=bad), weave_client=wc, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError) as exc:
@@ -411,7 +405,7 @@ def test_payload_stored_redacted() -> None:
     assert "public_key" not in stored
     assert "api_key" not in stored
     assert "internal_compute_node" not in stored
-    assert stored["key_id"] == "idemcore-key-1"
+    assert stored["key_id"] == TEST_KEY_ID
     assert list(wc.payloads()) == [f"{call.id}/{path}"]
 
 
@@ -452,7 +446,7 @@ def test_no_secret_leakage_into_weave() -> None:
     client.chat("leak check", metadata={"note2": f"Bearer {DUMMY_KEY}"})
     client.chat("leak check again", metadata={"secret": DUMMY_KEY})
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     record_receipt_in_weave(
         wc,
         bad,
@@ -542,9 +536,9 @@ def test_ledger_returns_copies() -> None:
     ledger.record(make_receipt())
     got = ledger.last_receipt
     assert got is not None
-    got["seq"] = -1
+    got["seed"] = -1
     assert ledger.last_receipt is not None
-    assert ledger.last_receipt["seq"] == 1
+    assert ledger.last_receipt["seed"] == 1
     entry = ledger.last_receipt_entry
     assert entry is not None and entry.receipt_sha256
     assert len(ledger.receipts) == 1 and len(ledger.receipt_entries) == 1
@@ -579,7 +573,7 @@ def test_verify_receipt_cases() -> None:
     assert verify_receipt(receipt).valid is True
     assert verify_receipt(None).reason == "missing_receipt"
     assert verify_receipt({"a": 1}).reason == "missing_signature"
-    bad = dict(receipt, seq=5)
+    bad = dict(receipt, seed=5)
     assert verify_receipt(bad).reason == "invalid_signature"
     assert verify_receipt(receipt, expected_sha256="0" * 64).reason == "sha256_mismatch"
     assert verify_receipt(dict(receipt, signature="zzz")).reason == "invalid_signature_encoding"
@@ -588,11 +582,12 @@ def test_verify_receipt_cases() -> None:
 def test_verify_receipt_with_supplied_key() -> None:
     receipt = make_receipt()
     assert verify_receipt(receipt, public_key=PUB_B64).valid is True
-    unsigned = {k: v for k, v in receipt.items() if k != "public_key"}
-    resigned = KEY.sign(canonical_receipt_bytes(unsigned))
-    stripped = {**unsigned, "signature": base64.b64encode(resigned).decode()}
+    other = Ed25519PrivateKey.generate()
+    unsigned = receipt_body(other)
+    resigned = sign_body(other, unsigned)
+    stripped = {**unsigned, "signature": b64u(resigned)}
     assert verify_receipt(stripped).reason == "missing_public_key"
-    assert verify_receipt(stripped, public_key=KEY.public_key()).valid is True
+    assert verify_receipt(stripped, public_key=other.public_key()).valid is True
 
 
 # ------------------------------------------------------------- fallback
@@ -747,7 +742,7 @@ def test_scorer_verified_output_dict() -> None:
     row = scorer.score(output={"output": "a", "idemcore_receipt": make_receipt()})
     assert row["idemcore_receipt_verified"] == 1.0
     assert row["idemcore.receipt.verified"] is True
-    assert row["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert row["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in row
 
 
@@ -757,7 +752,7 @@ def test_scorer_missing_and_tampered() -> None:
     assert missing["idemcore_receipt_verified"] == 0.0
     assert missing["idemcore.receipt.reason"] == "missing_receipt"
     bad = make_receipt()
-    bad["seq"] = 7
+    bad["seed"] = 7
     tampered = scorer(output={"receipt": bad})
     assert tampered["idemcore_receipt_verified"] == 0.0
     assert tampered["idemcore.receipt.reason"] == "invalid_signature"
@@ -872,7 +867,7 @@ def test_real_weave_client_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: An
         assert "public_key" not in call.summary[path]["content"]
 
         bad = make_receipt()
-        bad["seq"] = 42
+        bad["seed"] = 42
         out = record_receipt_in_weave(wc, bad)
         assert out.reason == "invalid_signature"
         assert out.recorded is True
@@ -930,7 +925,7 @@ def test_real_weave_evaluation_with_scorer(monkeypatch: pytest.MonkeyPatch, tmp_
     weave_client_context.set_weave_client_global(wc)
     try:
         bad = make_receipt()
-        bad["seq"] = 9
+        bad["seed"] = 9
         rows = [{"item": make_receipt()}, {"item": bad}]
         evaluation = weave.Evaluation(dataset=rows, scorers=[IdemcoreReceiptScorer().score])
         summary = asyncio.run(evaluation.evaluate(weave.op()(lambda item: {"receipt": item})))

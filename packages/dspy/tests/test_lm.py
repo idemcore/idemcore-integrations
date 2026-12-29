@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import base64
 import concurrent.futures
 import json
 from typing import Any
@@ -12,7 +11,6 @@ import dspy
 import dspy.lm15 as lm15
 import httpx
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from idemcore_dspy import (
@@ -21,29 +19,25 @@ from idemcore_dspy import (
     LIVE_MODELS,
     IdemcoreAPIError,
     IdemcoreLM,
-    canonical_json_bytes,
     compute_receipt_sha256,
     verify_receipt,
 )
+
+from receipt_support import b64u, SIGNING_KEY, receipt_body, sign_body
 
 
 def _signed_receipt(
     receipt_id: str = "rcpt_dspy_001",
     model: str = DEFAULT_MODEL,
 ) -> tuple[dict[str, Any], str, str]:
-    private_key = Ed25519PrivateKey.generate()
+    private_key = SIGNING_KEY
     pub_pem = (
         private_key.public_key()
         .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
         .decode("ascii")
     )
-    payload: dict[str, Any] = {
-        "receipt_id": receipt_id,
-        "model": model,
-        "key_id": "idemcore-test-k1",
-        "output_sha256": "a" * 64,
-    }
-    sig = base64.b64encode(private_key.sign(canonical_json_bytes(payload))).decode("ascii")
+    payload: dict[str, Any] = receipt_body(private_key, receipt_id=receipt_id, model=model, output_text_hash="a" * 64)
+    sig = b64u(sign_body(private_key, payload))
     signed = {**payload, "signature": sig}
     digest = compute_receipt_sha256(signed)
     return signed, digest, pub_pem

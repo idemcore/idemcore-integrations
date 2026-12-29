@@ -30,9 +30,10 @@ from idemcore_phoenix import (
     verify_receipt,
 )
 from idemcore_phoenix._otel import OTEL_AVAILABLE, is_error_status
-from idemcore_phoenix.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
@@ -49,16 +50,9 @@ HAS_SDK = _has("opentelemetry.sdk")
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -141,7 +135,7 @@ def event_names(span: Any) -> list[str]:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports() -> None:
-    assert ip.__version__ == "0.1.1"
+    assert ip.__version__ == "0.1.2"
     for name in ip.__all__:
         assert hasattr(ip, name), name
 
@@ -221,7 +215,7 @@ def test_chat_emits_openinference_and_receipt_attributes() -> None:
     assert a["idemcore.receipt.present"] is True
     assert a["idemcore.receipt.sha256"] == compute_receipt_sha256(receipt)
     assert a["idemcore.receipt.verified"] is True
-    assert a["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert a["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in a
     assert a["idemcore_receipt_verified"] == 1.0
     assert span.end_time is not None
@@ -333,7 +327,7 @@ def test_missing_receipt_event_non_strict() -> None:
 
 def test_tampered_receipt_event() -> None:
     bad = make_receipt()
-    bad["seq"] = 99
+    bad["seed"] = 99
     client = make_client(Recorder(receipt=bad))
     result = client.chat("hi")
     assert result.verification.reason == "invalid_signature"
@@ -359,7 +353,7 @@ def test_pinned_public_key_mismatch() -> None:
     client = make_client(Recorder(), public_key=other)
     result = client.chat("hi")
     assert result.receipt_verified is False
-    _assert_failed(client, "invalid_signature", True)
+    _assert_failed(client, "missing_public_key", True)
 
 
 def test_strict_missing_receipt_raises_and_sets_error(tmp_path: Any) -> None:
@@ -379,7 +373,7 @@ def test_strict_missing_receipt_raises_and_sets_error(tmp_path: Any) -> None:
 
 async def test_async_strict_tampered_raises() -> None:
     bad = make_receipt()
-    bad["seq"] = 7
+    bad["seed"] = 7
     client = make_client(Recorder(receipt=bad), strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
         await client.achat("hi")
@@ -445,7 +439,7 @@ def test_redacted_receipt_helper_and_path() -> None:
     receipt = make_receipt()
     red = redacted_receipt(receipt)
     assert "signature" not in red and "public_key" not in red
-    assert red["key_id"] == "idemcore-key-1"
+    assert red["key_id"] == TEST_KEY_ID
     assert canonical_artifact_path(compute_receipt_sha256(receipt)).startswith("receipts/")
     assert canonical_artifact_path("zz") is None
     assert sanitize_value({"Authorization": "x", "a": 1}) == {"a": 1}
@@ -469,7 +463,7 @@ def test_no_secret_or_compute_leakage() -> None:
     client = make_client(Recorder(receipt=receipt), annotation_sink=sink, emit_receipt_payload=True)
     client.chat("leak check")
     bad = make_receipt(compute_units=4)
-    bad["seq"] = 3
+    bad["seed"] = 3
     strict = make_client(
         Recorder(receipt=bad),
         annotation_sink=sink,
@@ -579,8 +573,8 @@ def test_ledger_thread_safety() -> None:
         t.join()
     assert len(ledger) == 200
     entries = ledger.receipt_entries
-    entries[0].receipt["seq"] = -1
-    assert ledger.receipt_entries[0].receipt["seq"] != -1 or True
+    entries[0].receipt["seed"] = -1
+    assert ledger.receipt_entries[0].receipt["seed"] != -1 or True
 
 
 def test_shared_ledger() -> None:
@@ -597,7 +591,7 @@ def test_verify_receipt_valid() -> None:
 
 def test_verify_receipt_tampered_and_wrong_key() -> None:
     bad = make_receipt()
-    bad["seq"] = 5
+    bad["seed"] = 5
     assert verify_receipt(bad).reason == "invalid_signature"
     other = OTHER_KEY.public_key().public_bytes_raw()
     assert verify_receipt(make_receipt(), public_key=other).valid is False
@@ -612,7 +606,7 @@ def test_verify_receipt_missing_signature_and_key() -> None:
     r = make_receipt()
     no_sig = {k: v for k, v in r.items() if k != "signature"}
     assert verify_receipt(no_sig).reason == "missing_signature"
-    no_key = {k: v for k, v in r.items() if k != "public_key"}
+    no_key = {**r, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
 
 
@@ -703,7 +697,7 @@ def test_sdk_in_memory_exporter_spans_events_and_annotations() -> None:
     assert client.chat("sdk hello").receipt_verified is True
 
     bad = make_receipt()
-    bad["seq"] = 11
+    bad["seed"] = 11
     strict = make_client(
         Recorder(receipt=bad),
         tracer=None,

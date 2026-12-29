@@ -6,9 +6,9 @@ import {
   createHash,
   createPublicKey,
   timingSafeEqual,
-  verify as cryptoVerify,
   type KeyObject,
 } from "node:crypto";
+import { isSignature, trustedKeys, verifyL1 } from "./receipt-l1.js";
 
 export type IdemcoreReceipt = Record<string, unknown>;
 
@@ -38,11 +38,14 @@ export interface ReceiptVerificationResult {
 }
 
 export interface VerifyReceiptOptions {
-  /** Ed25519 public key (raw 32 bytes, hex, base64/base64url, or PEM). Defaults to `receipt.public_key`. */
+  /**
+   * Ed25519 public key (raw 32 bytes, hex, base64/base64url, or PEM). When set it replaces the
+   * bundled Idemcore production keys, which apply by default.
+   */
   publicKey?: string | Uint8Array | KeyObject;
   /** Expected lowercase hex SHA-256 digest of the canonical receipt payload. */
   expectedSha256?: string;
-  /** Detached signature; defaults to `receipt.signature` or `receipt.sig`. */
+  /** Detached signature (64 raw bytes or base64url); defaults to `receipt.signature`. */
   signature?: string | Uint8Array;
 }
 
@@ -333,7 +336,9 @@ function fail(
 
 /**
  * Verify an Idemcore receipt offline: canonical SHA-256 (optionally compared with an expected
- * digest) and the Ed25519 signature over the canonical payload bytes.
+ * digest) and the Ed25519 signature, following the Idemcore SDK (formats r1, r2 and r6-draft,
+ * signed with the `idemcore-receipt/r1` domain). A key carried inside the receipt is not trusted.
+ * `missing_public_key` means no trusted key matches the receipt's `key_id`.
  *
  * Accepts a raw receipt, an {@link IdemcoreReceiptMetadata} object, a `ChatResponse`
  * (via `raw.idemcore_receipt` or `message.options.idemcore_receipt`) or a `ChatResponseChunk`.
@@ -369,35 +374,32 @@ export function verifyReceipt(input: unknown, options: VerifyReceiptOptions = {}
     }
   }
 
-  const rawSig = options.signature ?? receipt.signature ?? receipt.sig;
+  const rawSig = options.signature ?? receipt.signature;
   if (rawSig === undefined || rawSig === null || (typeof rawSig === "string" && !rawSig.trim())) {
     return fail("missing_signature", computed, keyId, true);
   }
-  let sig: Buffer;
-  try {
-    sig = decodeBytes(rawSig as string | Uint8Array, 64);
-  } catch {
+  const signature =
+    options.signature instanceof Uint8Array && options.signature.length === 64
+      ? Buffer.from(options.signature).toString("base64url")
+      : rawSig;
+  if (!isSignature(signature)) {
     return fail("invalid_signature_encoding", computed, keyId, true);
   }
 
-  const rawKey = options.publicKey ?? receipt.public_key;
-  if (rawKey === undefined || rawKey === null) {
-    return fail("missing_public_key", computed, keyId, true);
-  }
-  let pub: KeyObject;
-  try {
-    pub = loadPublicKey(rawKey as string | Uint8Array | KeyObject);
-  } catch {
-    return fail("invalid_public_key", computed, keyId, true);
+  let trusted: Map<string, Uint8Array> | undefined;
+  if (options.publicKey !== undefined && options.publicKey !== null) {
+    try {
+      const der = loadPublicKey(options.publicKey).export({ format: "der", type: "spki" });
+      trusted = trustedKeys([der.subarray(-32)]);
+    } catch {
+      return fail("invalid_public_key", computed, keyId, true);
+    }
   }
 
-  let ok = false;
-  try {
-    ok = cryptoVerify(null, canonical, pub, sig);
-  } catch {
-    ok = false;
-  }
-  if (!ok) return fail("invalid_signature", computed, keyId, true);
+  const status = verifyL1({ ...receipt, signature }, trusted);
+  if (status === "invalid_format") return fail("invalid_receipt", computed, keyId, true);
+  if (status === "unknown_key") return fail("missing_public_key", computed, keyId, true);
+  if (status !== "ok") return fail("invalid_signature", computed, keyId, true);
 
   return {
     valid: true,

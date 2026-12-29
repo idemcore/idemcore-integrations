@@ -1,25 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 
 import {
   IdemcoreLangsmithClient,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   recordReceiptInLangsmith,
 } from "../src/index.js";
+import { receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_sdk",
     model: "qwen3-30b-a3b-fp8",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return receipt;
 }
 
@@ -123,7 +120,7 @@ describe.skipIf(sdk === null)("real LangSmith JS SDK (offline, mocked fetch)", (
     const sent = captured.map((c) => c.body).join("\n");
     expect(sent).toContain("idemcore.receipt.verified");
     expect(sent).not.toContain(String(receipt.signature));
-    expect(sent).not.toContain(String(receipt.public_key));
+    expect(sent).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
   });
 
   it("chat() records through a real Client without leaking the API key", async () => {

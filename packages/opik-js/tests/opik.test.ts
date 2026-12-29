@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,6 @@ import {
   ReceiptLedger,
   artifactReceipt,
   canonicalArtifactPath,
-  canonicalReceiptBytes,
   classifyTarget,
   computeReceiptSha256,
   createIdemcoreOpikClient,
@@ -26,6 +25,9 @@ import {
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -42,18 +44,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -129,7 +127,7 @@ describe("IdemcoreOpikClient happy path", () => {
     expect(span.metadata["idemcore.receipt.present"]).toBe(true);
     expect(span.metadata["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
     expect(span.metadata["idemcore.receipt.verified"]).toBe(true);
-    expect(span.metadata["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(span.metadata["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(span.metadata["idemcore.receipt.reason"]).toBeUndefined();
     expect(span.metadata["idemcore.temperature"]).toBe(0);
     expect(span.feedbackScores[0]).toMatchObject({ name: "idemcore_receipt_verified", value: 1.0 });
@@ -422,7 +420,7 @@ describe("attachments and redaction", () => {
     expect(Object.keys(span.attachments)).toEqual([path]);
     const text = span.attachments[path]!.data;
     expect(text).not.toContain(String(receipt.signature));
-    expect(text).not.toContain(String(receipt.public_key));
+    expect(text).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
     expect(text).not.toContain("internal-node");
     expect(text).not.toContain("should-not-appear");
     expect(JSON.parse(text).request_id).toBe("req_001");
@@ -480,7 +478,7 @@ describe("attachments and redaction", () => {
     for (const secret of [
       TEST_KEY,
       String(receipt.signature),
-      String(receipt.public_key),
+      "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
       String(bad.signature),
       compute,
       "host-secret-value",
@@ -525,7 +523,7 @@ describe("ledger, JSONL log, and offline verification", () => {
   it("verifyReceipt fails for a tampered receipt and a wrong public key", () => {
     const { receipt } = makeSignedReceipt();
     expect(verifyReceipt({ ...receipt, request_id: "req_002" }).valid).toBe(false);
-    const other = makeSignedReceipt();
+    const other = { rawPub: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32) };
     expect(verifyReceipt(receipt, { publicKey: other.rawPub }).valid).toBe(false);
   });
 

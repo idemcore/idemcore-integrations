@@ -55,7 +55,7 @@ def _unwrap(value: Any) -> tuple[Any, str | None]:
 
 
 def _looks_like_receipt(mapping: Mapping[str, Any]) -> bool:
-    return any(key in mapping for key in ("signature", "sig")) or (
+    return any(key in mapping for key in ("signature", "sig", "receipt_version")) or (
         "public_key" in mapping and "model" in mapping
     )
 

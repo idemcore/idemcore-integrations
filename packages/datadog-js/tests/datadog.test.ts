@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { inspect } from "node:util";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,7 +15,6 @@ import {
   ReceiptLedger,
   buildSpanRecord,
   canonicalPayloadPath,
-  canonicalReceiptBytes,
   classifyTarget,
   computeReceiptSha256,
   createIdemcoreDatadogClient,
@@ -28,6 +26,9 @@ import {
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-idemcore-placeholder-value";
 const TEST_DD = "test-datadog-placeholder-value";
@@ -57,20 +58,16 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     receipt_id: "rcpt_001",
     chain_digest: "c".repeat(64),
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -167,16 +164,16 @@ describe("verifyReceipt", () => {
     expect(v.valid).toBe(true);
     expect(v.reason).toBe("ok");
     expect(v.receiptSha256).toBe(computeReceiptSha256(receipt));
-    expect(v.keyId).toBe("ed25519-test-key");
+    expect(v.keyId).toBe(TEST_KEY_ID);
   });
 
   it("rejects tampered, missing, and malformed receipts", () => {
     const { receipt } = makeSignedReceipt();
-    expect(verifyReceipt({ ...receipt, output_preview: "changed" }).valid).toBe(false);
-    expect(verifyReceipt({ ...receipt, output_preview: "changed" }).reason).toBe("invalid_signature");
+    expect(verifyReceipt({ ...receipt, finish_reason: "changed" }).valid).toBe(false);
+    expect(verifyReceipt({ ...receipt, finish_reason: "changed" }).reason).toBe("invalid_signature");
     expect(verifyReceipt(null).reason).toBe("missing_receipt");
     expect(verifyReceipt({ ...receipt, signature: "!!" }).valid).toBe(false);
-    const { public_key: _pk, ...noKey } = receipt;
+    const noKey = { ...receipt, key_id: "ed25519:" + "0".repeat(16) };
     expect(verifyReceipt(noKey).valid).toBe(false);
   });
 
@@ -298,7 +295,7 @@ describe("chat and Datadog LLM spans", () => {
     expect(span.metadata["idemcore.receipt.present"]).toBe(true);
     expect(span.metadata["idemcore.receipt.verified"]).toBe(true);
     expect(span.metadata["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
-    expect(span.metadata["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(span.metadata["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(span.metadata["idemcore.receipt.id"]).toBe("rcpt_001");
     expect(span.metadata["receipt_id"]).toBe("rcpt_001");
     expect(span.metadata["chain_digest"]).toBe("c".repeat(64));
@@ -364,7 +361,7 @@ describe("chat and Datadog LLM spans", () => {
     expect(obs.spans[0]!.metadata["idemcore.receipt.reason"]).toBe("missing_receipt");
     expect(obs.evaluations[0]!.value).toBe(0);
 
-    const tampered = { ...receipt, output_preview: "tampered" };
+    const tampered = { ...receipt, finish_reason: "tampered" };
     const t = createIdemcoreDatadogClient({ apiKey: TEST_KEY, fetch: idemcoreFetch(tampered).fn, llmobs: obs });
     await t.chat("hello");
     expect(obs.spans[1]!.metadata["idemcore.receipt.present"]).toBe(true);
@@ -479,7 +476,7 @@ describe("privacy, payloads, and strict mode", () => {
   it("strictReceipts annotates failure, submits 0, then throws IdemcoreReceiptError", async () => {
     const { receipt } = makeSignedReceipt();
     const obs = new FallbackDatadogLLMObs();
-    const tampered = { ...receipt, output_preview: "tampered" };
+    const tampered = { ...receipt, finish_reason: "tampered" };
     const c = createIdemcoreDatadogClient({ apiKey: TEST_KEY, fetch: idemcoreFetch(tampered).fn, llmobs: obs, strictReceipts: true });
     const err = await c.chat("hello").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(IdemcoreReceiptError);
@@ -564,7 +561,7 @@ describe("ledger and JSONL log", () => {
     await c.chat("hello");
     const stored = c.lastReceipt!;
     expect(stored.signature).toBe(receipt.signature);
-    expect(stored.public_key).toBe(receipt.public_key);
+    expect(stored.key_id).toBe(receipt.key_id);
     expect(JSON.stringify(stored)).not.toContain(TEST_KEY);
     expect(verifyReceipt(stored).valid).toBe(true);
     const lines = readReceiptLog(path);
@@ -600,7 +597,7 @@ describe("no secret leakage", () => {
     });
     const res = await c.chat("hello " + TEST_KEY);
     await c.chat("again", { llmobs: fake });
-    const secrets = [TEST_KEY, TEST_DD, String(receipt.signature), String(receipt.public_key), "compute-detail", "hw-1"];
+    const secrets = [TEST_KEY, TEST_DD, String(receipt.signature), "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg", "compute-detail", "hw-1"];
     const views = [
       JSON.stringify(c),
       inspect(c, { depth: 10, showHidden: false }),
@@ -623,12 +620,12 @@ describe("no secret leakage", () => {
   it("does not leak secrets on strict failure", async () => {
     setEnv("DD_API_KEY", TEST_DD);
     const { receipt } = makeSignedReceipt({ internal_compute: "compute-detail" });
-    const tampered = { ...receipt, output_preview: "x" };
+    const tampered = { ...receipt, finish_reason: "x" };
     const obs = new FallbackDatadogLLMObs();
     const c = createIdemcoreDatadogClient({ apiKey: TEST_KEY, fetch: idemcoreFetch(tampered).fn, llmobs: obs, strictReceipts: true, attachReceipts: true });
     const err = (await c.chat("hello").catch((e: unknown) => e)) as IdemcoreReceiptError;
     const view = JSON.stringify({ m: err.message, s: err.spanRecord, o: obs.spans.map((x) => x.toJSON()), e: obs.evaluations, c });
-    for (const s of [TEST_KEY, TEST_DD, String(receipt.signature), String(receipt.public_key), "compute-detail"]) {
+    for (const s of [TEST_KEY, TEST_DD, String(receipt.signature), "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg", "compute-detail"]) {
       expect(view).not.toContain(s);
     }
   });
@@ -643,6 +640,6 @@ describe("no secret leakage", () => {
       inputData: { prompt: TEST_KEY },
     });
     const view = JSON.stringify(rec);
-    for (const s of [TEST_KEY, String(receipt.signature), String(receipt.public_key)]) expect(view).not.toContain(s);
+    for (const s of [TEST_KEY, String(receipt.signature), "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"]) expect(view).not.toContain(s);
   });
 });

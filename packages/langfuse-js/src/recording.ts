@@ -150,7 +150,7 @@ function recordScore(
 export interface RecordReceiptOptions {
   /** Expected SHA-256 digest of the canonical receipt, compared during verification. */
   receiptSha256?: string | null;
-  /** Ed25519 public key to verify against; defaults to the key embedded in the receipt. */
+  /** Ed25519 public key to verify against; defaults to the bundled Idemcore production keys. */
   publicKey?: string | Uint8Array | KeyObject;
   /** Verify the receipt (default true). When false, metadata is recorded without a verification result or score. */
   verify?: boolean;

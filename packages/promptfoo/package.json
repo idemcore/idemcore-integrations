@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/promptfoo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Promptfoo custom ApiProvider for Idemcore hosted models with signed verifiable receipts.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

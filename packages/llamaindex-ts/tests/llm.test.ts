@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import type { BaseTool, ChatMessage, ChatResponseChunk } from "@llamaindex/core/llms";
 
 import {
   IdemcoreLLM,
   ReceiptLedger,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   convertMessagesToOpenAI,
   verifyReceipt,
   IDEMCORE_MODELS,
   type IdemcoreMessageOptions,
 } from "../src/index.js";
+import { receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 
@@ -19,18 +21,14 @@ type Call = { url: string; init: RequestInit; body: Record<string, any> };
 type Msg = ChatMessage<IdemcoreMessageOptions>;
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  const sig = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey);
+    finish_reason: "xin chao",
+    ...extra,});
+  const sig = signBody(privateKey, receipt);
   receipt.signature = sig.toString("base64url");
   return { receipt, publicKey, rawPub };
 }
@@ -427,13 +425,13 @@ describe("receipts", () => {
       valid: false,
       reason: "sha256_mismatch",
     });
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     expect(verifyReceipt(tampered)).toMatchObject({ valid: false, reason: "invalid_signature" });
     expect(verifyReceipt(null)).toMatchObject({ valid: false, reason: "missing_receipt" });
     const { signature: _s, ...unsigned } = receipt;
     expect(verifyReceipt(unsigned)).toMatchObject({ valid: false, reason: "missing_signature" });
     const other = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-    expect(verifyReceipt(receipt, { publicKey: other })).toMatchObject({ valid: false, reason: "invalid_signature" });
+    expect(verifyReceipt(receipt, { publicKey: other })).toMatchObject({ valid: false, reason: "missing_public_key" });
   });
 
   it("returns copies from the ledger", () => {

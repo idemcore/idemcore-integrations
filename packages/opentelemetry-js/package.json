@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/opentelemetry",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "OpenTelemetry instrumentation for Idemcore hosted models with GenAI semantic convention attributes and signed receipt span attributes.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

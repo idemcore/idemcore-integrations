@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 from typing import Any
 
@@ -17,9 +16,10 @@ from idemcore_llamaindex import (
     LIVE_MODELS,
     IdemcoreAPIError,
     IdemcoreLLM,
-    canonical_json_bytes,
     verify_receipt,
 )
+
+from receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
 
 
 def _make_signed_receipt(
@@ -27,19 +27,13 @@ def _make_signed_receipt(
     *,
     receipt_id: str = "rcpt_test_001",
     model_id: str = "qwen3-30b-a3b-fp8",
-    key_id: str = "key-2026-01",
+    key_id: str = TEST_KEY_ID,
 ) -> dict[str, Any]:
-    body = {
-        "receipt_version": "r1",
-        "receipt_id": receipt_id,
-        "model_id": model_id,
-        "key_id": key_id,
-        "privacy": "private",
-    }
-    sig = priv_key.sign(canonical_json_bytes(body))
+    body = receipt_body(priv_key, receipt_id=receipt_id, model_id=model_id)
+    sig = sign_body(priv_key, body)
     return {
         **body,
-        "signature": base64.b64encode(sig).decode("ascii"),
+        "signature": b64u(sig),
     }
 
 
@@ -69,7 +63,7 @@ def test_metadata_and_defaults() -> None:
 
 
 def test_complete_captures_receipt_and_updates_last_receipt() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     pub = priv.public_key()
     signed_receipt = _make_signed_receipt(priv, receipt_id="rcpt_complete_1")
     captured: dict[str, Any] = {}
@@ -157,7 +151,7 @@ def test_complete_uses_env_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_chat_sends_structured_messages_and_attaches_receipt() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     pub = priv.public_key()
     signed_receipt = _make_signed_receipt(
         priv,
@@ -205,7 +199,7 @@ def test_chat_sends_structured_messages_and_attaches_receipt() -> None:
 
 
 def test_stream_complete_accumulates_deltas_and_captures_receipt() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     pub = priv.public_key()
     signed_receipt = _make_signed_receipt(priv, receipt_id="rcpt_stream_c")
 
@@ -256,7 +250,7 @@ def test_stream_complete_accumulates_deltas_and_captures_receipt() -> None:
 
 
 def test_stream_chat_accumulates_deltas_and_captures_receipt() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     pub = priv.public_key()
     signed_receipt = _make_signed_receipt(priv, receipt_id="rcpt_stream_chat")
 

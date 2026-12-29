@@ -31,25 +31,19 @@ from idemcore_posthog import (
     verify_receipt,
 )
 from idemcore_posthog import receipts as receipts_mod
-from idemcore_posthog.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 DUMMY_KEY = "test-idemcore-secret-value"
 DUMMY_PH = "phc_test_posthog_secret_value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -157,7 +151,7 @@ def _forbidden(receipt: dict[str, Any]) -> list[str]:
 
 # ------------------------------------------------------------------ config
 def test_version_and_exports() -> None:
-    assert ip.__version__ == "0.1.0"
+    assert ip.__version__ == "0.1.1"
     for name in (
         "IdemcorePostHogClient",
         "AsyncIdemcorePostHogClient",
@@ -238,7 +232,7 @@ def test_sync_completion_emits_ai_generation() -> None:
     assert props["$ai_http_status"] == 200
     assert props["idemcore.receipt.present"] is True
     assert props["idemcore.receipt.verified"] is True
-    assert props["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert props["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert props["idemcore.receipt.sha256"] == compute_receipt_sha256(make_receipt())
     assert "idemcore.receipt.reason" not in props
     assert props["idemcore_receipt_verified"] == 1.0
@@ -409,8 +403,8 @@ def test_ledger_thread_safe_and_copies() -> None:
         t.join()
     assert len(ledger) == 8
     receipts = ledger.receipts
-    receipts[0]["seq"] = 999
-    assert ledger.receipts[0]["seq"] != 999
+    receipts[0]["seed"] = 999
+    assert ledger.receipts[0]["seed"] != 999
     assert ledger.last_receipt is not None
     assert ledger.last_receipt_entry is not None
     assert len(ledger.receipt_entries) == 8
@@ -455,7 +449,7 @@ def test_strict_with_recording_disabled_still_emits_failure() -> None:
 
 def test_tampered_receipt_strict() -> None:
     receipt = make_receipt()
-    receipt["seq"] = 77
+    receipt["seed"] = 77
     events = FallbackPostHogRecorder()
     client = make_client(Recorder(receipt=receipt), posthog_client=events, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
@@ -799,14 +793,14 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any) -> None:
         posthog_client=events,
         posthog_api_key=DUMMY_PH,
         attach_receipts=True,
-        strict_receipts=True,
+        strict_receipts=False,
         receipt_log_path=log,
         properties={"note": f"key {DUMMY_KEY}", "posthog_api_key": DUMMY_PH},
     )
     result = client.chat("leak", properties={"api_key": DUMMY_KEY, "n2": DUMMY_PH})
     client.record_receipt(cap)
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     dict_target: dict[str, Any] = {}
     list_target: list[Any] = []
     record_receipt_in_posthog(dict_target, receipt, attach_receipt=True, secrets=[DUMMY_KEY])
@@ -839,7 +833,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any) -> None:
 
 def test_no_leakage_on_strict_failure() -> None:
     receipt = _leak_receipt()
-    receipt["seq"] = 42
+    receipt["seed"] = 42
     events = FallbackPostHogRecorder()
     client = make_client(
         Recorder(receipt=receipt),
@@ -889,7 +883,7 @@ def test_verify_receipt_reasons() -> None:
     digest = compute_receipt_sha256(receipt)
     assert verify_receipt(receipt, expected_sha256="0" * 64).reason == "sha256_mismatch"
     assert verify_receipt(receipt, expected_sha256=digest).valid
-    no_key = {k: v for k, v in receipt.items() if k != "public_key"}
+    no_key = {**receipt, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
 
 

@@ -8,12 +8,6 @@ LlamaIndex `CustomLLM` wrapper for the Idemcore OpenAI-compatible API (`https://
 pip install idemcore-llamaindex
 ```
 
-For optional delegation to the `idemcore` Python SDK verifier:
-
-```bash
-pip install "idemcore-llamaindex[sdk]"
-```
-
 ## Quickstart
 
 Set `IDEMCORE_API_KEY` in your environment (or pass `api_key="..."` to `IdemcoreLLM`).
@@ -85,6 +79,10 @@ You can also pass a `keys` mapping (`{key_id: public_key}` or a JWKS-style dict 
 - `qwen3-vl-30b-a3b-fp8`
 
 Idemcore uses greedy decoding; `temperature` must be `0` or omitted, and sampling parameters such as `top_p != 1`, `top_k`, `presence_penalty`, `frequency_penalty`, and `n != 1` are rejected client-side.
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
 
 ## License
 

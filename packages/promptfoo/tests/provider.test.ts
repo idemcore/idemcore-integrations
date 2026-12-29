@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,37 +8,31 @@ import {
   IdemcoreProvider,
   ReceiptLedger,
   assertValidReceipt,
-  canonicalReceiptBytes,
   createReceiptAssertion,
   promptToMessages,
   verifyReceipt,
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import DefaultProvider from "../src/index.js";
+import { receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey
     .export({ format: "der", type: "spki" })
     .subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(
-    null,
-    canonicalReceiptBytes(receipt),
-    privateKey,
-  ).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, publicKey, rawPub };
 }
 
@@ -435,7 +429,7 @@ describe("assertValidReceipt", () => {
   it("fails for a tampered receipt", async () => {
     const { receipt } = makeSignedReceipt();
     const providerResponse = await responseWith(receipt);
-    (providerResponse.metadata as any).idemcore_receipt.receipt.output_preview =
+    (providerResponse.metadata as any).idemcore_receipt.receipt.finish_reason =
       "changed";
     const g = assertValidReceipt("ok", { providerResponse });
     expect(g.pass).toBe(false);
@@ -463,7 +457,7 @@ describe("assertValidReceipt", () => {
 
   it("honours an explicit public key", async () => {
     const { receipt, rawPub } = makeSignedReceipt();
-    const other = makeSignedReceipt().rawPub;
+    const other = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32);
     const providerResponse = await responseWith(receipt);
     expect(
       createReceiptAssertion({ publicKey: rawPub })("ok", { providerResponse })

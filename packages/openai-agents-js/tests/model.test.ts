@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { Agent, Runner, tool, type ModelRequest, type StreamEvent } from "@openai/agents-core";
 import { z } from "zod";
 
@@ -8,30 +7,28 @@ import {
   IdemcoreModelProvider,
   IdemcoreAPIError,
   ReceiptLedger,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   convertInputToMessages,
   verifyReceipt,
   IDEMCORE_MODELS,
 } from "../src/index.js";
+import { receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  const sig = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey);
+    finish_reason: "xin chao",
+    ...extra,});
+  const sig = signBody(privateKey, receipt);
   receipt.signature = sig.toString("base64url");
   return { receipt, publicKey, rawPub };
 }
@@ -457,7 +454,7 @@ describe("receipts", () => {
     const { receipt } = makeSignedReceipt();
     expect(verifyReceipt(receipt).valid).toBe(true);
     expect(verifyReceipt({ receipt, receiptSha256: computeReceiptSha256(receipt) }).valid).toBe(true);
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const bad = verifyReceipt(tampered);
     expect(bad.valid).toBe(false);
     expect(bad.reason).toBe("invalid_signature");

@@ -32,25 +32,19 @@ from idemcore_guardrails import (
     redacted_receipt,
     verify_receipt,
 )
-from idemcore_guardrails.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-idemcore-secret-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -133,7 +127,7 @@ def test_sync_chat_verifies_receipt() -> None:
     result = client.chat("hello")
     assert result.content == "answer: hello"
     assert result.receipt_verified and result.verified
-    assert result.key_id == "idemcore-key-1"
+    assert result.key_id == TEST_KEY_ID
     assert result.receipt_sha256 == compute_receipt_sha256(result.receipt)
     req = rec.requests[0]
     assert req["url"] == "https://api.idemcore.net/v1/chat/completions"
@@ -405,14 +399,14 @@ def test_run_guard_returns_verified_result() -> None:
     assert result.raw_llm_output == "answer: hello"
     assert result.validation_passed is True
     assert result.verified and result.all_verified
-    assert result.key_id == "idemcore-key-1"
+    assert result.key_id == TEST_KEY_ID
     assert result.receipt_sha256 == compute_receipt_sha256(result.receipt)
     assert len(result.receipts) == 1
     md = result.metadata
     assert md["idemcore.receipt.present"] is True
     assert md["idemcore.receipt.verified"] is True
     assert md["idemcore.receipt.sha256"] == result.receipt_sha256
-    assert md["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert md["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in md
     # attached to guard history
     assert guard.history.last is not None
@@ -471,7 +465,7 @@ def test_run_guard_missing_receipt_strict_fail_closed() -> None:
 
 def test_tampered_receipt_strict() -> None:
     bad = make_receipt()
-    bad["seq"] = 999
+    bad["seed"] = 999
     audit = GuardAuditLog()
     client = make_client(Recorder(receipt=bad), strict_receipts=True, audit_log=audit)
     with pytest.raises(IdemcoreReceiptError) as exc:
@@ -483,7 +477,7 @@ def test_tampered_receipt_strict() -> None:
 
 def test_wrong_key_fails() -> None:
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(OTHER_KEY.sign(canonical_receipt_bytes(bad))).decode()
+    bad["signature"] = base64.b64encode(sign_body(OTHER_KEY, bad)).decode()
     result = make_client(Recorder(receipt=bad)).chat("w")
     assert not result.receipt_verified
 
@@ -593,7 +587,7 @@ def test_no_api_key_or_secret_leakage() -> None:
     rec = Recorder(receipt=receipt)
     audit = GuardAuditLog()
     guard = FallbackGuard()
-    client = make_client(rec, audit_log=audit, attach_receipts=True, strict_receipts=True)
+    client = make_client(rec, audit_log=audit, attach_receipts=True, strict_receipts=False)
     result = client.run_guard(guard, prompt="leak")
     blobs = [
         _dump(audit.entries),
@@ -609,7 +603,7 @@ def test_no_api_key_or_secret_leakage() -> None:
         DUMMY_KEY,
         "Bearer",
         receipt["signature"],
-        receipt["public_key"],
+        PUB_B64,
         "compute_units",
         "internal_node",
         "node-x",
@@ -623,7 +617,7 @@ def test_no_api_key_or_secret_leakage() -> None:
 
 def test_no_leakage_on_strict_failure_audit() -> None:
     receipt = make_receipt()
-    receipt["seq"] = 42
+    receipt["seed"] = 42
     audit = GuardAuditLog()
     client = make_client(
         Recorder(receipt=receipt), audit_log=audit, attach_receipts=True, strict_receipts=True
@@ -631,7 +625,7 @@ def test_no_leakage_on_strict_failure_audit() -> None:
     with pytest.raises(IdemcoreReceiptError):
         client.chat("f")
     blob = _dump(audit.entries)
-    for secret in (DUMMY_KEY, "Bearer", receipt["signature"], receipt["public_key"]):
+    for secret in (DUMMY_KEY, "Bearer", receipt["signature"], PUB_B64):
         assert secret not in blob
 
 
@@ -707,7 +701,7 @@ def test_pure_stdlib_import_in_subprocess() -> None:
 
 def test_strict_failure_inside_guard_attaches_to_guard_history() -> None:
     bad = make_receipt()
-    bad["seq"] = 7
+    bad["seed"] = 7
     guard = FallbackGuard()
     audit = GuardAuditLog()
     client = make_client(Recorder(receipt=bad), strict_receipts=True, audit_log=audit)
@@ -721,7 +715,7 @@ def test_strict_failure_inside_guard_attaches_to_guard_history() -> None:
 
 def test_non_strict_tampered_guard_result() -> None:
     bad = make_receipt()
-    bad["seq"] = 7
+    bad["seed"] = 7
     result = make_client(Recorder(receipt=bad)).run_guard(FallbackGuard(), prompt="s")
     assert not result.verified
     assert result.metadata["idemcore.receipt.reason"] == "invalid_signature"

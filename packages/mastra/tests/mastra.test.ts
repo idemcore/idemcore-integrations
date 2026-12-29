@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +6,6 @@ import { join } from "node:path";
 import {
   IdemcoreMastraLanguageModel,
   ReceiptLedger,
-  canonicalReceiptBytes,
   convertPrompt,
   createIdemcoreMastraProvider,
   idemcoreModel,
@@ -16,23 +14,22 @@ import {
 } from "../src/index.js";
 import createDefault from "../src/index.js";
 import type { LanguageModelV1, LanguageModelV1CallOptions, LanguageModelV1StreamPart } from "../src/index.js";
+import { receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, publicKey, rawPub };
 }
 
@@ -477,8 +474,8 @@ describe("verifyReceipt (offline Ed25519)", () => {
 
   it("rejects tampered receipts", () => {
     const { receipt } = makeSignedReceipt();
-    expect(verifyReceipt({ ...receipt, output_preview: "changed" }).valid).toBe(false);
-    const { receipt: other } = makeSignedReceipt();
+    expect(verifyReceipt({ ...receipt, finish_reason: "changed" }).valid).toBe(false);
+    const { receipt: other } = makeSignedReceipt({ request_id: "req_other" });
     expect(verifyReceipt({ ...receipt, signature: other.signature }).valid).toBe(false);
   });
 

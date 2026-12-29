@@ -32,27 +32,19 @@ from idemcore_datadog import (
     verify_receipt,
 )
 from idemcore_datadog import receipts as receipts_mod
-from idemcore_datadog.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 DUMMY_KEY = "test-idemcore-secret-value"
 DUMMY_DD = "dd-test-datadog-secret-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "receipt_id": f"rcpt-{n}",
-        "chain_digest": f"{n + 100:064x}",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, receipt_id=f"rcpt-{n}", chain_digest=f"{n + 100:064x}", output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -209,7 +201,7 @@ def _forbidden(receipt: dict[str, Any]) -> list[str]:
 
 # ------------------------------------------------------------------ config
 def test_version_and_exports() -> None:
-    assert idd.__version__ == "0.1.0"
+    assert idd.__version__ == "0.1.1"
     for name in (
         "IdemcoreDatadogClient",
         "AsyncIdemcoreDatadogClient",
@@ -294,7 +286,7 @@ def test_sync_completion_annotates_span() -> None:
     assert meta["idemcore.receipt.present"] is True
     assert meta["idemcore.receipt.verified"] is True
     assert meta["idemcore.receipt.sha256"] == compute_receipt_sha256(make_receipt())
-    assert meta["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert meta["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert meta["idemcore.receipt.id"] == "rcpt-1"
     assert meta["receipt_id"] == "rcpt-1"
     assert meta["chain_digest"] == f"{101:064x}"
@@ -549,7 +541,7 @@ def test_strict_with_recording_disabled_still_writes_failure() -> None:
 
 def _tampered() -> dict[str, Any]:
     receipt = make_receipt()
-    receipt["output_sha256"] = "f" * 64
+    receipt["output_text_hash"] = "f" * 64
     return receipt
 
 
@@ -606,10 +598,9 @@ def test_verify_receipt_reasons() -> None:
     assert verify_receipt(r).valid
     no_sig = {k: v for k, v in r.items() if k != "signature"}
     assert verify_receipt(no_sig).reason == "missing_signature"
-    no_key = {k: v for k, v in r.items() if k != "public_key"}
+    no_key = {**r, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
-    bad_key = dict(r, public_key="zz")
-    assert verify_receipt(bad_key).reason == "invalid_public_key"
+    assert verify_receipt(r, public_key="zz").reason == "invalid_public_key"
 
 
 # ------------------------------------------------------------------ privacy / payload
@@ -884,7 +875,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any, monkeypatch: pytest.MonkeyP
 def test_no_leakage_on_strict_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DD_API_KEY", DUMMY_DD)
     receipt = _leak_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     obs = FallbackDatadogLLMObs()
     client = make_client(
         Recorder(receipt=receipt), llmobs=obs, strict_receipts=True, attach_receipts=True

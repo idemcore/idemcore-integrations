@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,6 @@ import {
   ReceiptLedger,
   artifactReceipt,
   canonicalArtifactPath,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcoreLangsmithClient,
   recordReceiptInLangsmith,
@@ -30,6 +29,9 @@ import {
   SCORE_RECEIPT_VERIFIED,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -46,18 +48,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -137,7 +135,7 @@ describe("IdemcoreLangsmithClient happy path", () => {
     expect(meta[KEY_RECEIPT_PRESENT]).toBe(true);
     expect(meta[KEY_RECEIPT_SHA256]).toBe(computeReceiptSha256(receipt));
     expect(meta[KEY_RECEIPT_VERIFIED]).toBe(true);
-    expect(meta[KEY_RECEIPT_KEY_ID]).toBe("ed25519-test-key");
+    expect(meta[KEY_RECEIPT_KEY_ID]).toBe(TEST_KEY_ID);
     expect(meta[KEY_RECEIPT_REASON]).toBeUndefined();
     expect(meta["idemcore.temperature"]).toBe(0);
     expect(run.inputs.messages).toEqual([{ role: "user", content: "Hi" }]);
@@ -247,7 +245,7 @@ describe("receipt failures", () => {
 
   it("records feedback 0.0 with a reason for a tampered receipt", async () => {
     const { receipt } = makeSignedReceipt();
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const { fetchImpl } = jsonFetch([{ body: completion("Hello", tampered) }]);
     const ls = new FallbackLangsmithClient();
     const client = new IdemcoreLangsmithClient({ apiKey: TEST_KEY, fetch: fetchImpl, langsmith: ls });
@@ -448,7 +446,7 @@ describe("attachments and redaction", () => {
     expect(parsed.signature).toBeUndefined();
     expect(parsed.public_key).toBeUndefined();
     expect(text).not.toContain(String(receipt.signature));
-    expect(text).not.toContain(String(receipt.public_key));
+    expect(text).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
     expect(text).not.toContain("leak-me-please-123");
     expect(text).not.toContain("node-secret");
   });
@@ -474,7 +472,7 @@ describe("attachments and redaction", () => {
     const red = artifactReceipt(receipt);
     expect(red.signature).toBeUndefined();
     expect(red.public_key).toBeUndefined();
-    expect(red.key_id).toBe("ed25519-test-key");
+    expect(red.key_id).toBe(TEST_KEY_ID);
   });
 
   it("sanitizeMetadata removes secret-looking keys and token-looking values", () => {
@@ -522,7 +520,7 @@ describe("no API key, secret, or internal compute leakage", () => {
     expect(dump).not.toContain(TEST_KEY);
     expect(dump.toLowerCase()).not.toContain("bearer ");
     expect(dump).not.toContain(String(receipt.signature));
-    expect(dump).not.toContain(String(receipt.public_key));
+    expect(dump).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
     expect(dump).not.toContain("compute-internal-xyz");
     expect(dump).not.toContain("hw-internal-123");
     expect(dump).not.toContain('"signature"');
@@ -557,7 +555,7 @@ describe("ledger, JSONL log, and offline verification", () => {
   it("verifyReceipt fails for a tampered receipt and a wrong public key", () => {
     const { receipt } = makeSignedReceipt();
     expect(verifyReceipt({ ...receipt, request_id: "req_002" }).valid).toBe(false);
-    const other = makeSignedReceipt();
+    const other = { rawPub: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32) };
     expect(verifyReceipt(receipt, { publicKey: other.rawPub }).valid).toBe(false);
   });
 });

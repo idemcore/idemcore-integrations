@@ -30,9 +30,10 @@ from idemcore_autogen import (
     SUPPORTED_MODELS,
     IdemcoreAPIError,
     IdemcoreChatCompletionClient,
-    canonical_json_bytes,
     verify_receipt,
 )
+
+from receipt_support import SIGNING_KEY, receipt_body, sign_body
 
 
 def _make_signed_receipt(
@@ -41,14 +42,8 @@ def _make_signed_receipt(
     receipt_id: str = "rcpt_test_001",
     model: str = DEFAULT_MODEL,
 ) -> dict[str, Any]:
-    unsigned: dict[str, Any] = {
-        "receipt_version": "r1",
-        "receipt_id": receipt_id,
-        "model": model,
-        "key_id": "idemcore-test-key",
-        "output_sha256": "a" * 64,
-    }
-    sig = private_key.sign(canonical_json_bytes(unsigned))
+    unsigned: dict[str, Any] = receipt_body(private_key, receipt_id=receipt_id, model=model, output_text_hash="a" * 64)
+    sig = sign_body(private_key, unsigned)
     signed = dict(unsigned)
     signed["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return signed
@@ -65,7 +60,7 @@ class _StructuredAnswer(BaseModel):
 
 @pytest.mark.parametrize("model_name", SUPPORTED_MODELS)
 async def test_create_basic_completion_and_receipt_capture(model_name: str) -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     receipt = _make_signed_receipt(priv, receipt_id=f"rcpt_{model_name}", model=model_name)
     captured_requests: list[httpx.Request] = []
 
@@ -131,7 +126,7 @@ async def test_create_basic_completion_and_receipt_capture(model_name: str) -> N
 
 
 async def test_create_stream_text_and_receipt_capture() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     receipt = _make_signed_receipt(priv, receipt_id="rcpt_stream_01")
 
     sse_events = [

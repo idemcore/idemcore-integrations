@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "idemcore-dspy"
-version = "0.1.1"
+version = "0.1.2"
 description = "DSPy BaseLM wrapper for the Idemcore OpenAI-compatible API with signed receipt ledger and offline Ed25519 verification."
 readme = "README.md"
 requires-python = ">=3.10"
