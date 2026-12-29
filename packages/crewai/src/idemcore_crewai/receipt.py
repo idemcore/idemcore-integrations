@@ -12,10 +12,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
+from . import _receipt_l1 as _l1
 from .errors import IdemcoreReceiptError
 
 _SIGNATURE_FIELDS = ("signature", "sig")
@@ -281,21 +281,23 @@ def _load_ed25519_public_key(key_material: Any) -> Ed25519PublicKey:
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
-def _extract_signature(receipt: Mapping[str, Any]) -> tuple[bytes | None, dict[str, Any]]:
-    unsigned = dict(receipt)
-    sig_raw: Any = None
-    for key in _SIGNATURE_FIELDS:
-        if key in unsigned:
-            sig_raw = unsigned.pop(key)
-            break
-    if sig_raw is None:
-        return None, unsigned
-    if isinstance(sig_raw, Mapping):
-        sig_value = sig_raw.get("value") or sig_raw.get("sig") or sig_raw.get("signature")
-        if sig_value is None:
-            raise ValueError("Signature mapping does not contain a signature value.")
-        return _decode_bytes(sig_value, field_name="signature"), unsigned
-    return _decode_bytes(sig_raw, field_name="signature"), unsigned
+def _trusted_raw_key(key_material: Any) -> bytes:
+    """Raw bytes of a caller-configured key; JWKs follow the Idemcore SDK rules."""
+    if isinstance(key_material, Mapping):
+        if any(m in key_material for m in _l1._PRIVATE_JWK_MEMBERS):
+            raise ValueError("key object carries a private component; load the public key instead")
+        if "kty" in key_material or "crv" in key_material:
+            return _l1.trusted_key_from_jwk(key_material)[1]
+    return _load_ed25519_public_key(key_material).public_bytes_raw()
+
+
+def _l1_errors(receipt: dict[str, Any], trusted: dict[str, bytes] | None) -> list[str]:
+    status, errs = _l1.verify_l1(receipt, trusted)
+    if status == "ok":
+        return []
+    if status == "bad_signature":
+        return ["Ed25519 signature verification failed."]
+    return list(errs) or ["Ed25519 signature verification failed."]
 
 
 def verify_receipt(
@@ -306,7 +308,13 @@ def verify_receipt(
     require_signature: bool = True,
     raise_on_error: bool = False,
 ) -> ReceiptVerification:
-    """Verify an Idemcore receipt offline using Ed25519 and SHA-256."""
+    """Verify an Idemcore receipt offline using Ed25519 and SHA-256.
+
+    Follows the Idemcore SDK: formats r1, r2 and r6-draft, signed with the
+    idemcore-receipt/r1 domain. Without public_key the bundled Idemcore production
+    keys apply; a supplied public_key replaces them. A key carried inside the
+    receipt is not trusted.
+    """
     errors: list[str] = []
     receipt = extract_receipt(source)
     if receipt is None:
@@ -335,39 +343,18 @@ def verify_receipt(
             f"got {receipt_sha256}."
         )
 
-    try:
-        sig_bytes, unsigned_payload = _extract_signature(receipt)
-    except ValueError as exc:
-        sig_bytes = None
-        unsigned_payload = dict(receipt)
-        errors.append(str(exc))
-
-    if sig_bytes is None:
+    if receipt.get("signature") is None:
         if require_signature:
             errors.append("Receipt does not contain an Ed25519 signature.")
     else:
-        key_candidate = (
-            public_key
-            if public_key is not None
-            else (
-                receipt.get("public_key")
-                or (
-                    receipt.get("signature", {}).get("public_key")
-                    if isinstance(receipt.get("signature"), Mapping)
-                    else None
-                )
-            )
-        )
-        if key_candidate is None:
-            errors.append("Public key is required to verify the receipt Ed25519 signature.")
+        trusted: dict[str, bytes] | None = None
+        try:
+            if public_key is not None:
+                trusted = _l1.trusted_keys([_trusted_raw_key(public_key)])
+        except Exception as exc:
+            errors.append(f"Public key or signature error: {exc}")
         else:
-            try:
-                verifier = _load_ed25519_public_key(key_candidate)
-                verifier.verify(sig_bytes, canonical_json_bytes(unsigned_payload))
-            except InvalidSignature:
-                errors.append("Ed25519 signature verification failed.")
-            except Exception as exc:
-                errors.append(f"Public key or signature error: {exc}")
+            errors.extend(_l1_errors(receipt, trusted))
 
     result = ReceiptVerification(
         ok=len(errors) == 0,

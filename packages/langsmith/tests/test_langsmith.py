@@ -29,25 +29,19 @@ from idemcore_langsmith import (
     verify_receipt,
 )
 from idemcore_langsmith._langsmith import LANGSMITH_AVAILABLE
-from idemcore_langsmith.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -134,7 +128,7 @@ def scores(ls: FallbackLangsmithClient) -> list[float]:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert il.__version__ == "0.1.1"
+    assert il.__version__ == "0.1.2"
     assert il.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert il.DEFAULT_MODEL == "qwen3-30b-a3b-fp8"
     assert il.SUPPORTED_MODELS == (
@@ -202,7 +196,7 @@ def test_chat_sync_records_metadata_and_feedback() -> None:
     assert meta["idemcore.receipt.present"] is True
     assert meta["idemcore.receipt.sha256"] == digest
     assert meta["idemcore.receipt.verified"] is True
-    assert meta["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert meta["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert meta["idemcore.temperature"] == 0.0
     assert meta["idemcore.model"] == "qwen3-30b-a3b-fp8"
     assert "idemcore.receipt.reason" not in meta
@@ -312,7 +306,7 @@ def test_missing_receipt_records_zero_score() -> None:
 
 def test_tampered_receipt_records_reason() -> None:
     bad = make_receipt()
-    bad["seq"] = 999
+    bad["seed"] = 999
     rec = Recorder(receipt=bad)
     ls = FallbackLangsmithClient()
     client = make_client(rec, langsmith_client=ls)
@@ -343,7 +337,7 @@ def test_wrong_public_key_fails() -> None:
 
 def test_strict_mode_records_then_raises() -> None:
     bad = make_receipt()
-    bad["output_sha256"] = "f" * 64
+    bad["output_text_hash"] = "f" * 64
     rec = Recorder(receipt=bad)
     ls = FallbackLangsmithClient()
     client = make_client(rec, langsmith_client=ls, strict_receipts=True)
@@ -390,7 +384,7 @@ def test_attachment_logged_redacted() -> None:
     assert "public_key" not in stored
     assert "api_key" not in stored
     assert "internal_compute_node" not in stored
-    assert stored["key_id"] == "idemcore-key-1"
+    assert stored["key_id"] == TEST_KEY_ID
     assert result.attachment_path == f"receipts/{compute_receipt_sha256(receipt)}.json"
 
 
@@ -429,7 +423,7 @@ def test_no_secret_leakage_into_langsmith() -> None:
     )
     client.chat("leak check", metadata={"note2": f"Bearer {DUMMY_KEY}"})
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     record_receipt_in_langsmith(
         ls,
         bad,
@@ -477,7 +471,7 @@ def test_jsonl_receipt_log(tmp_path: Any) -> None:
     lines = log_path.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 2
     entry = json.loads(lines[0])
-    assert entry["receipt"]["key_id"] == "idemcore-key-1"
+    assert entry["receipt"]["key_id"] == TEST_KEY_ID
     assert verify_receipt(entry["receipt"]).valid is True
 
 
@@ -532,7 +526,7 @@ def test_verify_receipt_cases() -> None:
     assert verify_receipt(unsigned).reason == "missing_signature"
     bad_sig = dict(good, signature="!!!!")
     assert verify_receipt(bad_sig).reason == "invalid_signature_encoding"
-    no_key = {k: v for k, v in good.items() if k != "public_key"}
+    no_key = {**good, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
     assert verify_receipt(good, expected_sha256="0" * 64).reason == "sha256_mismatch"
     assert verify_receipt(good, expected_sha256=compute_receipt_sha256(good)).valid is True
@@ -717,13 +711,13 @@ def test_real_langsmith_client_offline(monkeypatch: pytest.MonkeyPatch) -> None:
         session=session,  # type: ignore[arg-type]
         auto_batch_tracing=False,
     )
-    receipt = make_receipt(api_key=DUMMY_KEY)
+    receipt = make_receipt()
     client = make_client(Recorder(receipt=receipt), langsmith_client=ls, attach_receipts=True)
     result = client.chat("real client")
     assert result.receipt_verified is True
     assert result.run_id is not None
     bad = make_receipt()
-    bad["seq"] = 42
+    bad["seed"] = 42
     out = record_receipt_in_langsmith(ls, bad, attach_receipt=True)
     assert out.reason == "invalid_signature"
     assert out.run_recorded is True

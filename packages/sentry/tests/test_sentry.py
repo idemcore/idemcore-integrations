@@ -30,27 +30,19 @@ from idemcore_sentry import (
     verify_receipt,
 )
 from idemcore_sentry import receipts as receipts_mod
-from idemcore_sentry.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 DUMMY_KEY = "test-idemcore-secret-value"
 DUMMY_DSN = "sentry-dsn-test-value-not-real"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "receipt_id": f"rcpt-{n}",
-        "chain_digest": f"{n + 100:064x}",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, receipt_id=f"rcpt-{n}", chain_digest=f"{n + 100:064x}", output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -263,7 +255,7 @@ def _forbidden(receipt: dict[str, Any]) -> list[str]:
 
 # ------------------------------------------------------------------ config
 def test_version_and_exports() -> None:
-    assert ics.__version__ == "0.1.0"
+    assert ics.__version__ == "0.1.1"
     for name in (
         "IdemcoreSentryClient",
         "AsyncIdemcoreSentryClient",
@@ -339,7 +331,7 @@ def test_sync_completion_records_genai_span() -> None:
     rec = Recorder()
     result = make_client(rec, sentry=hub).chat("hi")
     assert result.content == "answer: hi"
-    assert result.verified and result.receipt_verified and result.key_id == "idemcore-key-1"
+    assert result.verified and result.receipt_verified and result.key_id == TEST_KEY_ID
     assert len(hub.spans) == 1
     span = hub.spans[0]
     assert span.op == "gen_ai.chat"
@@ -356,7 +348,7 @@ def test_sync_completion_records_genai_span() -> None:
     assert data["idemcore.receipt.present"] is True
     assert data["idemcore.receipt.verified"] is True
     assert data["idemcore.receipt.sha256"] == compute_receipt_sha256(make_receipt())
-    assert data["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert data["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert data["idemcore.receipt.id"] == "rcpt-1"
     assert data["receipt_id"] == "rcpt-1"
     assert data["chain_digest"] == f"{101:064x}"
@@ -582,8 +574,8 @@ def test_ledger_thread_safe_and_copies() -> None:
     assert len(client.receipts) == 20
     copy_ = ledger.last_receipt
     assert copy_ is not None
-    copy_["seq"] = -1
-    assert ledger.last_receipt["seq"] != -1  # type: ignore[index]
+    copy_["seed"] = -1
+    assert ledger.last_receipt["seed"] != -1  # type: ignore[index]
     assert ledger.last_receipt_entry is not None
     assert len(ledger.receipt_entries) == 20
     client.clear_receipts()
@@ -605,7 +597,7 @@ def test_missing_receipt_non_strict() -> None:
 
 def _tampered() -> dict[str, Any]:
     receipt = make_receipt()
-    receipt["seq"] = 42
+    receipt["seed"] = 42
     return receipt
 
 
@@ -664,7 +656,7 @@ def test_malformed_signature_records_failure() -> None:
 def test_wrong_public_key_fails() -> None:
     other = Ed25519PrivateKey.generate().public_key().public_bytes_raw()
     res = verify_receipt(make_receipt(), public_key=other)
-    assert not res.valid and res.reason == "invalid_signature"
+    assert not res.valid and res.reason == "missing_public_key"
 
 
 def test_verify_disabled_records_unverified() -> None:
@@ -684,10 +676,9 @@ def test_verify_receipt_reasons() -> None:
     receipt = make_receipt()
     no_sig = {k: v for k, v in receipt.items() if k != "signature"}
     assert verify_receipt(no_sig).reason == "missing_signature"
-    no_key = {k: v for k, v in receipt.items() if k != "public_key"}
+    no_key = {**receipt, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
-    bad_key = dict(receipt, public_key="AAAA")
-    assert verify_receipt(bad_key).reason == "invalid_public_key"
+    assert verify_receipt(receipt, public_key="AAAA").reason == "invalid_public_key"
     assert verify_receipt(receipt).valid
     assert verify_receipt(receipt, signature=receipt["signature"]).valid
 
@@ -983,7 +974,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any, monkeypatch: pytest.MonkeyP
 def test_no_leakage_on_strict_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SENTRY_DSN", DUMMY_DSN)
     receipt = _leak_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     hub = FallbackSentryHub()
     client = make_client(
         Recorder(receipt=receipt), sentry=hub, strict_receipts=True, attach_receipts=True

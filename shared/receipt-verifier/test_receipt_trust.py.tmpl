@@ -1,0 +1,124 @@
+"""Receipt verification follows the Idemcore SDK trust rules.
+
+Generated from shared/receipt-verifier/test_receipt_trust.py.tmpl.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import hashlib
+import json
+from typing import Any
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from __MOD__ import verify_receipt
+
+# Public production receipt from idemcore/idemcore-verifier (tests/fixtures/vlm_image_receipt_0.json).
+PRODUCTION: dict[str, Any] = json.loads(
+    r"""
+__FIXTURE__
+"""
+)
+# Public production image receipt from idemcore/idemcore-python (tests/fixtures/vlm_image_receipt.json).
+PRODUCTION_IMAGE: dict[str, Any] = json.loads(
+    r"""
+__FIXTURE2__
+"""
+)
+DOMAIN = b"idemcore-receipt/r1\n"
+
+
+def _b64u(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _raw(key: Ed25519PrivateKey) -> bytes:
+    return key.public_key().public_bytes_raw()
+
+
+def _kid(key: Ed25519PrivateKey) -> str:
+    return "ed25519:" + hashlib.sha256(_raw(key)).hexdigest()[:16]
+
+
+def _sign(body: dict[str, Any], key: Ed25519PrivateKey, domain: bytes = DOMAIN) -> dict[str, Any]:
+    body = {k: v for k, v in body.items() if k != "signature"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return {**body, "signature": _b64u(key.sign(domain + canonical.encode("utf-8")))}
+
+
+def _ok(receipt: dict[str, Any], key: Ed25519PrivateKey | None = None) -> bool:
+    if key is None:
+        return bool(verify_receipt(receipt).__FIELD__)
+    return bool(verify_receipt(receipt, public_key=_raw(key)).__FIELD__)
+
+
+@pytest.fixture
+def key() -> Ed25519PrivateKey:
+    return Ed25519PrivateKey.generate()
+
+
+def _body(key: Ed25519PrivateKey) -> dict[str, Any]:
+    return {**copy.deepcopy(PRODUCTION), "key_id": _kid(key)}
+
+
+def test_production_receipt_verifies_with_default_keys() -> None:
+    assert _ok(copy.deepcopy(PRODUCTION)) is True
+
+
+def test_production_image_receipt_verifies_with_default_keys() -> None:
+    assert PRODUCTION_IMAGE["attachments"][0]["name"]
+    assert _ok(copy.deepcopy(PRODUCTION_IMAGE)) is True
+
+
+def test_self_signed_receipt_with_embedded_key_is_rejected(key: Ed25519PrivateKey) -> None:
+    embedded = _b64u(_raw(key))
+    assert _ok(_sign({**_body(key), "public_key": embedded}, key)) is False
+    assert _ok(_sign({"model": "m", "key_id": "k", "public_key": embedded}, key, b"")) is False
+    assert _ok(_sign(_body(key), key)) is False
+    assert _ok(_sign(copy.deepcopy(PRODUCTION), key)) is False
+
+
+def test_configured_key_replaces_default_keys(key: Ed25519PrivateKey) -> None:
+    assert _ok(_sign(_body(key), key), key) is True
+    assert _ok(copy.deepcopy(PRODUCTION), key) is False
+    assert _ok(_sign(_body(key), key), Ed25519PrivateKey.generate()) is False
+
+
+def test_missing_domain_prefix_is_rejected(key: Ed25519PrivateKey) -> None:
+    assert _ok(_sign(_body(key), key, b""), key) is False
+
+
+def test_tampered_body_is_rejected(key: Ed25519PrivateKey) -> None:
+    assert _ok({**copy.deepcopy(PRODUCTION), "output_tokens": 3}) is False
+    signed = _sign(_body(key), key)
+    assert _ok({**signed, "model_id": "other"}, key) is False
+
+
+@pytest.mark.parametrize("version", ["r0", "r3", "r99", ""])
+def test_unknown_version_is_rejected(key: Ed25519PrivateKey, version: str) -> None:
+    assert _ok(_sign({**_body(key), "receipt_version": version}, key), key) is False
+
+
+def test_schema_and_encoding_are_enforced(key: Ed25519PrivateKey) -> None:
+    assert _ok(_sign({**_body(key), "extra": "x"}, key), key) is False
+    assert _ok(_sign({**_body(key), "privacy": "private"}, key), key) is False
+    signed = _sign(_body(key), key)
+    raw = base64.urlsafe_b64decode(signed["signature"] + "==")
+    assert _ok({**signed, "signature": raw.hex()}, key) is False
+    assert _ok({**signed, "signature": signed["signature"] + "=="}, key) is False
+
+
+@pytest.mark.parametrize("version", ["r1", "r2"])
+def test_earlier_formats_verify(key: Ed25519PrivateKey, version: str) -> None:
+    body = {
+        k: v
+        for k, v in _body(key).items()
+        if k not in ("log_format", "log_chain", "attachments")
+    }
+    body.update(receipt_version=version, chain_digest="a" * 64, chain_check="b" * 16)
+    if version == "r1":
+        body["seed"] = body.pop("variant")
+    assert _ok(_sign(body, key), key) is True

@@ -23,23 +23,18 @@ from idemcore_ragas import (
     verify_receipt,
 )
 from idemcore_ragas._compat import RAGAS_AVAILABLE, Generation, LLMResult, RagasLLMBase
-from idemcore_ragas.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -120,7 +115,7 @@ class FakeHumanMessage:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_subclass():
-    assert ir.__version__ == "0.1.1"
+    assert ir.__version__ == "0.1.2"
     llm = make_llm(Recorder())
     assert isinstance(llm, RagasLLMBase)
     if RAGAS_AVAILABLE:
@@ -471,13 +466,13 @@ def test_verify_receipt_valid():
 
 def test_verify_receipt_tampered():
     receipt = make_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     assert not verify_receipt(receipt).valid
 
 
 def test_verify_receipt_wrong_key_and_hash():
     other_pub = base64.b64encode(OTHER_KEY.public_key().public_bytes_raw()).decode()
-    assert verify_receipt(make_receipt(), public_key=other_pub).reason == "invalid_signature"
+    assert verify_receipt(make_receipt(), public_key=other_pub).reason == "missing_public_key"
     assert verify_receipt(make_receipt(), expected_sha256="00" * 32).reason == "sha256_mismatch"
 
 
@@ -577,6 +572,6 @@ def test_assert_valid_receipt_pass_and_fail():
         with pytest.raises(AssertionError):
             assert_valid_receipt(bad)
     tampered = make_receipt()
-    tampered["seq"] = 42
+    tampered["seed"] = 42
     with pytest.raises(AssertionError, match="invalid_signature"):
         assert_valid_receipt(tampered)

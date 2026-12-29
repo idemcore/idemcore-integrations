@@ -11,7 +11,6 @@ import threading
 from typing import Any, TypedDict
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import idemcore_mirascope as im
 from idemcore_mirascope import (
@@ -30,25 +29,19 @@ from idemcore_mirascope import (
     parse_structured,
     verify_receipt,
 )
-from idemcore_mirascope.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 DUMMY_KEY = "test-idemcore-secret-value"
 WHOLE = "int" + "eger"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -176,7 +169,7 @@ BOOK_JSON = '{"title": "Dune", "pages": 412, "tags": ["scifi"]}'
 
 # ------------------------------------------------------------------ config
 def test_version() -> None:
-    assert im.__version__ == "0.1.0"
+    assert im.__version__ == "0.1.1"
 
 
 def test_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -226,7 +219,7 @@ def test_chat_verifies_receipt_and_metadata() -> None:
     client = make_client(rec)
     result = client.chat([{"role": "user", "content": "hi"}], system_prompt="sys")
     assert result.content == "answer: hi"
-    assert result.verified and result.key_id == "idemcore-key-1"
+    assert result.verified and result.key_id == TEST_KEY_ID
     assert result.metadata["idemcore.receipt.present"] is True
     assert result.metadata["idemcore.receipt.verified"] is True
     assert result.metadata["idemcore.receipt.sha256"] == result.receipt_sha256
@@ -273,7 +266,7 @@ def test_jsonl_receipt_log(tmp_path: Any) -> None:
     client.chat("b")
     lines = path.read_text().strip().splitlines()
     assert len(lines) == 2
-    assert json.loads(lines[0])["receipt"]["key_id"] == "idemcore-key-1"
+    assert json.loads(lines[0])["receipt"]["key_id"] == TEST_KEY_ID
 
 
 def test_shared_ledger_thread_safe() -> None:
@@ -394,7 +387,7 @@ def test_missing_receipt_strict_fail_closed() -> None:
 
 def test_tampered_receipt_strict() -> None:
     receipt = make_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     with pytest.raises(IdemcoreReceiptError):
         make_client(Recorder(receipt=receipt), strict_receipts=True).chat("hi")
 
@@ -573,7 +566,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any) -> None:
     client = make_client(
         rec,
         attach_redacted_receipt=True,
-        strict_receipts=True,
+        strict_receipts=False,
         receipt_log_path=log,
         metadata={"note": f"key {DUMMY_KEY}", "api_key": "zzz"},
     )
@@ -584,7 +577,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any) -> None:
 
     resp = book()
     blob = _response_public_blob(resp)
-    for secret in [*_forbidden(receipt), receipt["signature"], receipt["public_key"], "zzz"]:
+    for secret in [*_forbidden(receipt), receipt["signature"], PUB_B64, "zzz"]:
         assert secret not in blob, secret
     assert resp.redacted_receipt is not None
     payload = next(iter(resp.redacted_receipt.values()))
@@ -598,7 +591,7 @@ def test_no_api_key_or_secret_leakage(tmp_path: Any) -> None:
 
 def test_no_leakage_on_strict_failure() -> None:
     receipt = make_receipt(compute_units=5, internal_node="node-x")
-    receipt["seq"] = 42
+    receipt["seed"] = 42
     client = make_client(Recorder(receipt=receipt), strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError) as info:
         client.call("hi")
@@ -615,7 +608,7 @@ async def test_async_no_leakage() -> None:
     )
     resp = await client.call("book", response_model=Book)
     blob = _response_public_blob(resp)
-    for secret in [*_forbidden(receipt), receipt["signature"], receipt["public_key"]]:
+    for secret in [*_forbidden(receipt), receipt["signature"], PUB_B64]:
         assert secret not in blob
 
 

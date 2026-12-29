@@ -29,6 +29,8 @@ from idemcore_pydantic_ai import (
     verify_receipt,
 )
 
+from .receipt_support import SIGNING_KEY, receipt_body, sign_body
+
 
 def _make_signed_receipt(
     *,
@@ -36,21 +38,14 @@ def _make_signed_receipt(
     request_id: str = "req_001",
     output_text: str = "hello",
 ) -> tuple[dict[str, Any], Ed25519PrivateKey, bytes]:
-    private_key = Ed25519PrivateKey.generate()
+    private_key = SIGNING_KEY
     public_raw = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw,
         format=serialization.PublicFormat.Raw,
     )
-    receipt: dict[str, Any] = {
-        "schema_version": "r1",
-        "key_id": "ed25519-test-key",
-        "request_id": request_id,
-        "model": model,
-        "output_preview": output_text,
-        "public_key": base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("="),
-    }
+    receipt: dict[str, Any] = receipt_body(private_key, request_id=request_id, model=model, finish_reason=output_text)
     canonical = canonical_receipt_bytes(receipt)
-    sig = private_key.sign(canonical)
+    sig = sign_body(private_key, receipt)
     receipt["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return receipt, private_key, public_raw
 
@@ -463,7 +458,7 @@ def test_verify_receipt_tampered_and_error_cases() -> None:
     expected_sha = compute_receipt_sha256(receipt)
 
     tampered = dict(receipt)
-    tampered["output_preview"] = "tampered"
+    tampered["finish_reason"] = "tampered"
     res_tampered = verify_receipt(tampered, public_key=pub_raw)
     assert res_tampered.valid is False
     assert res_tampered.reason == "invalid_signature"
@@ -482,7 +477,7 @@ def test_verify_receipt_tampered_and_error_cases() -> None:
     bad_sig = dict(receipt, signature="not-valid-sig")
     assert verify_receipt(bad_sig, public_key=pub_raw).reason == "invalid_signature_encoding"
 
-    no_pub = {k: v for k, v in receipt.items() if k != "public_key"}
+    no_pub = {**receipt, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_pub).reason == "missing_public_key"
     assert verify_receipt(no_pub, public_key="bad-key").reason == "invalid_public_key"
 

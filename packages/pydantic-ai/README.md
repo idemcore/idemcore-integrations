@@ -46,7 +46,7 @@ async def main() -> None:
 
     receipt = model.last_receipt
     if receipt is not None:
-        check = verify_receipt(receipt, public_key=receipt.get("public_key"))
+        check = verify_receipt(receipt)
         print("Receipt valid:", check.valid, check.receipt_sha256)
 
     await model.aclose()
@@ -88,6 +88,10 @@ Every completed `request()` or `request_stream()` turn that returns an Idemcore 
 - `model.clear_receipts()` - reset the ledger
 
 Use `verify_receipt(receipt, public_key=..., expected_sha256=...)` to verify the canonical SHA-256 digest and Ed25519 signature completely offline.
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
 
 ## License
 

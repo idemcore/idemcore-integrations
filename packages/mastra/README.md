@@ -95,7 +95,7 @@ import { verifyReceipt } from "@idemcore/mastra";
 // Accepts a raw receipt, { receipt, receiptSha256 }, a generate result,
 // a stream finish part, or a ledger entry.
 const check = verifyReceipt(idemcore.lastReceiptEntry, {
-  // publicKey: optional pinned Ed25519 public key; defaults to receipt.public_key
+  // publicKey: optional pinned Ed25519 public key; defaults to the bundled Idemcore production keys
 });
 if (!check.valid) throw new Error("Receipt check failed: " + check.reason);
 ```
@@ -124,6 +124,10 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `publicKey` to trust your own key instead.
 
 ## License
 

@@ -11,10 +11,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
+from . import _receipt_l1 as _l1
 from .errors import IdemcoreReceiptError
 
 _SIGNATURE_FIELDS = ("signature", "sig")
@@ -207,46 +207,42 @@ def _load_ed25519_public_key(key_material: Any) -> Ed25519PublicKey:
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
-def _resolve_public_key(
-    receipt: Mapping[str, Any],
-    public_key: Any = None,
-    keys: Mapping[str, Any] | None = None,
-) -> tuple[Ed25519PublicKey | None, str | None, str | None]:
-    key_id = receipt.get("key_id") or receipt.get("kid")
-    key_id_str = str(key_id) if isinstance(key_id, str) and key_id else None
+def _trusted_raw_key(key_material: Any) -> bytes:
+    """Raw bytes of a caller-configured key; JWKs follow the Idemcore SDK rules."""
+    if isinstance(key_material, Mapping):
+        if any(m in key_material for m in _l1._PRIVATE_JWK_MEMBERS):
+            raise ValueError("key object carries a private component; load the public key instead")
+        if "kty" in key_material or "crv" in key_material:
+            return _l1.trusted_key_from_jwk(key_material)[1]
+    return _load_ed25519_public_key(key_material).public_bytes_raw()
 
+
+def _l1_errors(receipt: dict[str, Any], trusted: dict[str, bytes] | None) -> list[str]:
+    status, errs = _l1.verify_l1(receipt, trusted)
+    if status == "ok":
+        return []
+    if status == "bad_signature":
+        return ["Ed25519 signature verification failed."]
+    return list(errs) or ["Ed25519 signature verification failed."]
+
+
+def _configured_keys(public_key: Any, keys: Mapping[str, Any] | None) -> dict[str, bytes] | None:
+    """Caller-configured trusted keys, or None for the bundled production keys."""
     if public_key is not None:
-        try:
-            return _load_ed25519_public_key(public_key), key_id_str, None
-        except Exception as exc:
-            return None, key_id_str, f"Invalid public_key: {exc}"
-
-    if keys is not None:
-        if "keys" in keys and isinstance(keys["keys"], list):
-            for entry in keys["keys"]:
-                if isinstance(entry, Mapping):
-                    entry_kid = entry.get("kid") or entry.get("key_id")
-                    if key_id_str is None or entry_kid == key_id_str:
-                        try:
-                            return _load_ed25519_public_key(entry), key_id_str or entry_kid, None
-                        except Exception as exc:
-                            return None, key_id_str, f"Invalid JWKS key entry: {exc}"
-            return None, key_id_str, f"No matching key found in JWKS for key_id={key_id_str!r}."
-
-        if key_id_str and key_id_str in keys:
-            try:
-                return _load_ed25519_public_key(keys[key_id_str]), key_id_str, None
-            except Exception as exc:
-                return None, key_id_str, f"Invalid key for {key_id_str!r}: {exc}"
-        if len(keys) == 1 and key_id_str is None:
-            single_kid, single_val = next(iter(keys.items()))
-            try:
-                return _load_ed25519_public_key(single_val), str(single_kid), None
-            except Exception as exc:
-                return None, str(single_kid), f"Invalid key for {single_kid!r}: {exc}"
-        return None, key_id_str, f"Key {key_id_str!r} not found in supplied keys mapping."
-
-    return None, key_id_str, None
+        return _l1.trusted_keys([_trusted_raw_key(public_key)])
+    if keys is None:
+        return None
+    if not isinstance(keys, Mapping):
+        raise ValueError("keys must be a JWKS or a mapping of key_id to public key.")
+    if isinstance(keys.get("keys"), list):
+        return _l1.trusted_keys([_trusted_raw_key(entry) for entry in keys["keys"]])
+    trusted: dict[str, bytes] = {}
+    for kid, value in keys.items():
+        raw = _trusted_raw_key(value)
+        if kid != _l1.key_id_for(raw):
+            raise ValueError(f"key id {kid!r} does not match the key bytes.")
+        trusted[kid] = raw
+    return trusted
 
 
 def verify_receipt(
@@ -264,10 +260,10 @@ def verify_receipt(
     an IdemcoreLLM instance (reading last_receipt), an envelope mapping
     containing idemcore_receipt, or a raw receipt dict.
 
-    When public_key or keys is supplied, Ed25519 signature verification runs
-    directly via cryptography over the canonical JSON receipt bytes (excluding
-    the signature / sig field). When neither is supplied and the optional
-    idemcore SDK is installed, verification delegates to idemcore.verify_receipt.
+    Follows the Idemcore SDK: formats r1, r2 and r6-draft, signed with the
+    idemcore-receipt/r1 domain. Without public_key or keys the bundled Idemcore
+    production keys apply; supplied keys replace them. A key carried inside the
+    receipt is not trusted.
     """
     receipt = extract_receipt(source)
     if receipt is None:
@@ -301,91 +297,16 @@ def verify_receipt(
             raise IdemcoreReceiptError("; ".join(result.errors))
         return result
 
-    if public_key is None and keys is None:
-        try:
-            from idemcore import verify_receipt as sdk_verify_receipt  # type: ignore[import-not-found]
-        except ImportError as exc:
-            errors.append(
-                "No public_key or keys provided for offline Ed25519 verification "
-                "(and optional 'idemcore' SDK is not installed)."
-            )
-            result = ReceiptVerification(
-                ok=False,
-                receipt_id=receipt_id,
-                receipt_sha256=receipt_sha256,
-                errors=errors,
-            )
-            if raise_on_failure:
-                raise IdemcoreReceiptError("; ".join(result.errors)) from exc
-            return result
-
-        sdk_res = sdk_verify_receipt(receipt, check_signature=True)
-        sdk_ok = bool(getattr(sdk_res, "ok", False))
-        if not sdk_ok:
-            sdk_errors = getattr(sdk_res, "errors", None)
-            if isinstance(sdk_errors, list) and sdk_errors:
-                errors.extend(str(e) for e in sdk_errors)
-            else:
-                errors.append("Idemcore SDK receipt verification failed.")
-        result = ReceiptVerification(
-            ok=len(errors) == 0,
-            receipt_id=receipt_id,
-            receipt_sha256=receipt_sha256,
-            key_id=str(receipt.get("key_id") or receipt.get("kid") or "") or None,
-            errors=errors,
-        )
-        if raise_on_failure and not result.ok:
-            raise IdemcoreReceiptError("; ".join(result.errors))
-        return result
-
-    sig_field = next((f for f in _SIGNATURE_FIELDS if f in receipt), None)
-    if sig_field is None or not receipt.get(sig_field):
+    key_id_str = str(receipt.get("key_id") or receipt.get("kid") or "") or None
+    if not receipt.get("signature"):
         errors.append("Receipt is missing a signature field.")
-        result = ReceiptVerification(
-            ok=False,
-            receipt_id=receipt_id,
-            receipt_sha256=receipt_sha256,
-            errors=errors,
-        )
-        if raise_on_failure:
-            raise IdemcoreReceiptError("; ".join(result.errors))
-        return result
-
-    pub_key, key_id_str, key_err = _resolve_public_key(receipt, public_key=public_key, keys=keys)
-    if key_err or pub_key is None:
-        errors.append(key_err or "Could not resolve Ed25519 public key.")
-        result = ReceiptVerification(
-            ok=False,
-            receipt_id=receipt_id,
-            receipt_sha256=receipt_sha256,
-            key_id=key_id_str,
-            errors=errors,
-        )
-        if raise_on_failure:
-            raise IdemcoreReceiptError("; ".join(result.errors))
-        return result
-
-    try:
-        sig_bytes = _decode_bytes(receipt[sig_field], field_name=sig_field)
-    except ValueError as exc:
-        errors.append(str(exc))
-        result = ReceiptVerification(
-            ok=False,
-            receipt_id=receipt_id,
-            receipt_sha256=receipt_sha256,
-            key_id=key_id_str,
-            errors=errors,
-        )
-        if raise_on_failure:
-            raise IdemcoreReceiptError("; ".join(result.errors)) from exc
-        return result
-
-    unsigned_payload = {k: v for k, v in receipt.items() if k not in _SIGNATURE_FIELDS}
-    canonical_msg = canonical_json_bytes(unsigned_payload)
-    try:
-        pub_key.verify(sig_bytes, canonical_msg)
-    except InvalidSignature:
-        errors.append("Ed25519 signature verification failed.")
+    else:
+        try:
+            trusted = _configured_keys(public_key, keys)
+        except Exception as exc:
+            errors.append(f"Invalid public_key or keys: {exc}")
+        else:
+            errors.extend(_l1_errors(receipt, trusted))
 
     result = ReceiptVerification(
         ok=len(errors) == 0,

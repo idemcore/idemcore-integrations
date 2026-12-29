@@ -36,7 +36,7 @@ export interface PromptfooAssertionContext {
 }
 
 export interface ReceiptAssertionOptions {
-  /** Ed25519 public key to verify against. Defaults to the public key embedded in the receipt. */
+  /** Ed25519 public key to verify against. Defaults to the bundled Idemcore production keys. */
   publicKey?: string | Uint8Array | KeyObject;
   /** When false, a response without a receipt passes. Defaults to true. */
   requireReceipt?: boolean;

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +23,6 @@ import {
   InMemoryAnnotationStore,
   ReceiptLedger,
   SpanStatusCode,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcorePhoenixClient,
   isErrorStatus,
@@ -36,6 +35,9 @@ import {
   EVENT_RECEIPT_VERIFICATION_FAILED,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -52,18 +54,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -170,7 +168,7 @@ describe("IdemcorePhoenixClient happy path", () => {
     expect(a["idemcore.receipt.present"]).toBe(true);
     expect(a["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
     expect(a["idemcore.receipt.verified"]).toBe(true);
-    expect(a["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(a["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(a["idemcore.receipt.reason"]).toBeUndefined();
     expect(a["idemcore_receipt_verified"]).toBe(1.0);
     expect(failedEvents(span)).toHaveLength(0);
@@ -284,7 +282,7 @@ describe("receipt failures", () => {
 
   it("detects a tampered receipt", async () => {
     const { receipt } = makeSignedReceipt();
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const { fetchImpl } = jsonFetch([{ body: completion("x", tampered) }]);
     const tracer = new FallbackPhoenixTracer();
     const client = new IdemcorePhoenixClient({ apiKey: TEST_KEY, fetch: fetchImpl, tracer });
@@ -338,7 +336,7 @@ describe("receipt failures", () => {
 
   it("verifies against an explicit public key", async () => {
     const { receipt, rawPub } = makeSignedReceipt();
-    const other = makeSignedReceipt();
+    const other = { rawPub: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32) };
     const { fetchImpl } = jsonFetch([{ body: completion("x", receipt) }]);
     const ok = new IdemcorePhoenixClient({ apiKey: TEST_KEY, fetch: fetchImpl, publicKey: rawPub });
     expect((await ok.chat("Hi")).receiptVerified).toBe(true);
@@ -407,10 +405,10 @@ describe("redacted receipt payload event", () => {
     expect(payload.api_key).toBeUndefined();
     expect(payload.compute_node).toBeUndefined();
     expect(payload.internal_backend).toBeUndefined();
-    expect(payload.key_id).toBe("ed25519-test-key");
+    expect(payload.key_id).toBe(TEST_KEY_ID);
     const text = JSON.stringify(ev);
     expect(text).not.toContain(String(receipt.signature));
-    expect(text).not.toContain(String(receipt.public_key));
+    expect(text).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
   });
 
   it("does not emit the payload event by default", async () => {
@@ -521,6 +519,7 @@ describe("no secret leakage", () => {
     const leakKey = "ick_" + "Q".repeat(24);
     const { receipt } = makeSignedReceipt({
       api_key: leakKey,
+      public_key: "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
       authorization: "Bearer " + leakKey,
       compute_backend: "internal-compute-xyz",
       internal_note: "internal-note-xyz",
@@ -536,7 +535,7 @@ describe("no secret leakage", () => {
       emitReceiptPayload: true,
     });
     const r = await client.chat("Hi");
-    expect(r.receiptVerified).toBe(true);
+    expect(r.receiptVerified).toBe(false);
 
     const { fetchImpl: f2 } = jsonFetch([{ body: completion("answer") }]);
     const tracer2 = new FallbackPhoenixTracer();
@@ -562,7 +561,7 @@ describe("no secret leakage", () => {
       leakKey,
       "Bearer ",
       String(receipt.signature),
-      String(receipt.public_key),
+      "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
       "internal-compute-xyz",
       "internal-note-xyz",
     ]) {
@@ -608,7 +607,7 @@ describe("OpenTelemetry compatibility", () => {
     expect(spans[0]!.attributes["llm.provider"]).toBe("idemcore");
     expect(spans[0]!.attributes["llm.token_count.total"]).toBe(18);
     expect(spans[0]!.attributes["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
-    expect(spans[0]!.attributes["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(spans[0]!.attributes["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(spans[0]!.attributes["idemcore_receipt_verified"]).toBe(1.0);
     expect(store.records[0]!["context.span_id"]).toBe(spans[0]!.spanContext().spanId);
     await provider.shutdown();

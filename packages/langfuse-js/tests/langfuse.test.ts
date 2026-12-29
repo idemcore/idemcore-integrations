@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,6 @@ import {
   IdemcoreLangfuseClient,
   IdemcoreReceiptError,
   ReceiptLedger,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcoreLangfuseClient,
   readReceiptLog,
@@ -28,6 +27,9 @@ import {
   META_RECEIPT_REASON,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -44,18 +46,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -139,7 +137,7 @@ describe("IdemcoreLangfuseClient happy path", () => {
     expect(g.metadata[META_RECEIPT_PRESENT]).toBe(true);
     expect(g.metadata[META_RECEIPT_SHA256]).toBe(computeReceiptSha256(receipt));
     expect(g.metadata[META_RECEIPT_VERIFIED]).toBe(true);
-    expect(g.metadata[META_RECEIPT_KEY_ID]).toBe("ed25519-test-key");
+    expect(g.metadata[META_RECEIPT_KEY_ID]).toBe(TEST_KEY_ID);
     expect(g.metadata[META_RECEIPT_REASON]).toBeUndefined();
     expect(lf.scores).toHaveLength(1);
     expect(lf.scores[0]!.name).toBe("idemcore_receipt_verified");
@@ -254,7 +252,7 @@ describe("failed receipts", () => {
     ["malformed", () => null],
     [
       "tampered",
-      (r) => ({ ...r, output_preview: "changed" }),
+      (r) => ({ ...r, finish_reason: "changed" }),
     ],
   ];
 
@@ -276,7 +274,7 @@ describe("failed receipts", () => {
 
   it("wrong public key -> score 0", async () => {
     const { receipt } = makeSignedReceipt();
-    const other = makeSignedReceipt();
+    const other = { rawPub: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32) };
     const { fetchImpl } = jsonFetch([{ body: completion("x", receipt) }]);
     const lf = new FallbackLangfuseClient();
     const client = new IdemcoreLangfuseClient({
@@ -287,7 +285,7 @@ describe("failed receipts", () => {
     });
     const result = await client.chat("Hi");
     expect(result.receiptVerified).toBe(false);
-    expect(result.verification.reason).toBe("invalid_signature");
+    expect(result.verification.reason).toBe("missing_public_key");
     expect(lf.scores[0]!.value).toBe(0);
   });
 
@@ -437,7 +435,7 @@ describe("no secret leakage", () => {
     });
     const { fetchImpl } = jsonFetch([
       { body: { ...completion("x", receipt), compute_backend: "backend-internal-abc" } },
-      { body: completion("y", { ...receipt, output_preview: "tampered" }) },
+      { body: completion("y", { ...receipt, finish_reason: "tampered" }) },
     ]);
     const lf = new FallbackLangfuseClient();
     const client = new IdemcoreLangfuseClient({
@@ -458,7 +456,7 @@ describe("no secret leakage", () => {
     expect(dump).not.toContain(secretKey);
     expect(dump.toLowerCase()).not.toContain("bearer ");
     expect(dump).not.toContain(String(receipt.signature));
-    expect(dump).not.toContain(String(receipt.public_key));
+    expect(dump).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
     expect(dump).not.toContain("node-internal-xyz");
     expect(dump).not.toContain("backend-internal-abc");
     expect(dump).not.toContain("header-value");
@@ -554,7 +552,7 @@ describe("duck-typed Langfuse clients", () => {
     expect(queued).toContain(computeReceiptSha256(receipt));
     expect(queued).not.toContain(TEST_KEY);
     expect(queued).not.toContain(String(receipt.signature));
-    expect(queued).not.toContain(String(receipt.public_key));
+    expect(queued).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
     await langfuse.shutdownAsync();
     } finally {
       globalThis.fetch = realFetch;
@@ -626,7 +624,7 @@ describe("ReceiptLedger, JSONL log and verifyReceipt", () => {
     expect(ok.signatureVerified).toBe(true);
     expect(ok.hashVerified).toBe(true);
     expect(verifyReceipt({ receipt, receiptSha256: computeReceiptSha256(receipt) }).valid).toBe(true);
-    expect(verifyReceipt({ ...receipt, output_preview: "x" }).reason).toBe("invalid_signature");
+    expect(verifyReceipt({ ...receipt, finish_reason: "x" }).reason).toBe("invalid_signature");
     expect(verifyReceipt(null).reason).toBe("missing_receipt");
     const { signature: _sig, ...unsigned } = receipt;
     expect(verifyReceipt(unsigned).reason).toBe("missing_signature");

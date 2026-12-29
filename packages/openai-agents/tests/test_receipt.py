@@ -14,29 +14,24 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from idemcore_openai_agents import (
     IdemcoreReceiptError,
     ReceiptLedger,
-    canonical_json_bytes,
     compute_receipt_sha256,
     extract_receipt,
     extract_receipt_fields,
     verify_receipt,
 )
 
+from receipt_support import SIGNING_KEY, TEST_KEY_ID, receipt_body, sign_body
+
 
 def _make_signed_receipt(
     *,
     sig_field: str = "signature",
-    sig_encoding: str = "base64",
+    sig_encoding: str = "base64url",
     receipt_id: str = "rcpt_test_001",
 ) -> tuple[dict[str, Any], Ed25519PrivateKey]:
-    priv = Ed25519PrivateKey.generate()
-    unsigned: dict[str, Any] = {
-        "receipt_id": receipt_id,
-        "receipt_version": "r1",
-        "model": "qwen3-30b-a3b-fp8",
-        "key_id": "idemcore-test-k1",
-        "output_sha256": "a" * 64,
-    }
-    sig_bytes = priv.sign(canonical_json_bytes(unsigned))
+    priv = SIGNING_KEY
+    unsigned: dict[str, Any] = receipt_body(priv, receipt_id=receipt_id, model="qwen3-30b-a3b-fp8", output_text_hash="a" * 64)
+    sig_bytes = sign_body(priv, unsigned)
     if sig_encoding == "hex":
         encoded: Any = sig_bytes.hex()
     elif sig_encoding == "base64url":
@@ -51,11 +46,11 @@ def _make_signed_receipt(
 
 
 def test_verify_receipt_all_key_formats() -> None:
-    receipt, priv = _make_signed_receipt(sig_encoding="base64")
+    receipt, priv = _make_signed_receipt()
     pub = priv.public_key()
     raw_pub = pub.public_bytes(Encoding.Raw, PublicFormat.Raw)
     pem_pub = pub.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode("ascii")
-    jwk_pub = {"kty": "OKP", "crv": "Ed25519", "x": base64.urlsafe_b64encode(raw_pub).decode()}
+    jwk_pub = {"kty": "OKP", "crv": "Ed25519", "x": base64.urlsafe_b64encode(raw_pub).decode().rstrip("=")}
 
     expected_sha = compute_receipt_sha256(receipt)
     for key_material in (
@@ -72,22 +67,24 @@ def test_verify_receipt_all_key_formats() -> None:
         assert res.ok is True
         assert bool(res) is True
         assert res.receipt_id == "rcpt_test_001"
-        assert res.key_id == "idemcore-test-k1"
+        assert res.key_id == TEST_KEY_ID
         assert res.receipt_sha256 == expected_sha
         assert res.errors == []
 
 
-def test_verify_receipt_hex_and_base64url_and_mapping_signatures() -> None:
-    for sig_field, enc in (("sig", "hex"), ("signature", "base64url"), ("signature", "mapping")):
+def test_verify_receipt_accepts_base64url_signatures_only() -> None:
+    receipt, priv = _make_signed_receipt(sig_encoding="base64url")
+    assert verify_receipt(receipt, public_key=priv.public_key()).ok is True
+    for sig_field, enc in (("sig", "base64url"), ("signature", "hex"), ("signature", "base64"), ("signature", "mapping")):
         receipt, priv = _make_signed_receipt(sig_field=sig_field, sig_encoding=enc)
         res = verify_receipt(receipt, public_key=priv.public_key())
-        assert res.ok is True
+        assert res.ok is False
 
 
 def test_verify_receipt_tampered_payload_fails() -> None:
     receipt, priv = _make_signed_receipt()
     tampered = dict(receipt)
-    tampered["output_sha256"] = "b" * 64
+    tampered["output_text_hash"] = "b" * 64
     res = verify_receipt(tampered, public_key=priv.public_key())
     assert res.ok is False
     assert any("signature verification failed" in err.lower() for err in res.errors)

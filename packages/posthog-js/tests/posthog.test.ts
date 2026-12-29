@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +13,6 @@ import {
   ReceiptLedger,
   buildAiGenerationEvent,
   canonicalPayloadPath,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcorePostHogClient,
   readReceiptLog,
@@ -25,6 +23,9 @@ import {
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-idemcore-placeholder-value";
 const TEST_PH = "test-posthog-placeholder-value";
@@ -55,18 +56,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -118,15 +115,15 @@ describe("verifyReceipt", () => {
     expect(v.valid).toBe(true);
     expect(v.reason).toBe("ok");
     expect(v.receiptSha256).toBe(computeReceiptSha256(receipt));
-    expect(v.keyId).toBe("ed25519-test-key");
+    expect(v.keyId).toBe(TEST_KEY_ID);
   });
 
   it("rejects tampered, missing, and malformed receipts", () => {
     const { receipt } = makeSignedReceipt();
-    expect(verifyReceipt({ ...receipt, output_preview: "changed" }).valid).toBe(false);
+    expect(verifyReceipt({ ...receipt, finish_reason: "changed" }).valid).toBe(false);
     expect(verifyReceipt(null).reason).toBe("missing_receipt");
     expect(verifyReceipt({ ...receipt, signature: "!!" }).valid).toBe(false);
-    const { public_key: _pk, ...noKey } = receipt;
+    const noKey = { ...receipt, key_id: "ed25519:" + "0".repeat(16) };
     expect(verifyReceipt(noKey).valid).toBe(false);
   });
 
@@ -212,7 +209,7 @@ describe("chat and $ai_generation events", () => {
     expect(p["idemcore.receipt.present"]).toBe(true);
     expect(p["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
     expect(p["idemcore.receipt.verified"]).toBe(true);
-    expect(p["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(p["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(p["idemcore.receipt.reason"]).toBeUndefined();
     expect(p.idemcore_receipt_verified).toBe(1.0);
     expect(res.traceId).toBe("trace-1");
@@ -259,7 +256,7 @@ describe("chat and $ai_generation events", () => {
     const rec = new FallbackPostHogRecorder();
     const c = createIdemcorePostHogClient({
       apiKey: TEST_KEY,
-      fetch: idemcoreFetch({ ...receipt, output_preview: "tampered" }).fn,
+      fetch: idemcoreFetch({ ...receipt, finish_reason: "tampered" }).fn,
       posthogClient: rec,
     });
     const res = await c.chat("hi");
@@ -316,7 +313,7 @@ describe("chat and $ai_generation events", () => {
     expect(Object.keys(rec.payloads())[0]).toContain(path);
     const red = JSON.stringify(redactedReceipt(receipt));
     expect(red).not.toContain(String(receipt.signature));
-    expect(red).not.toContain(String(receipt.public_key));
+    expect(red).not.toContain("A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg");
   });
 
   it("privacyMode omits inputs and outputs but keeps receipt proofs", async () => {

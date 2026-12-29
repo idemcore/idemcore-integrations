@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/instructor",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Structured-output client for Idemcore hosted models with schema validation, retries and signed verifiable receipts.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

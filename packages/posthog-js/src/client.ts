@@ -41,7 +41,7 @@ export type IdemcoreModel = (typeof IDEMCORE_MODELS)[number];
 export const REQUIRED_TEMPERATURE = 0;
 export const DEFAULT_MAX_RETRIES = 2;
 
-const PACKAGE_VERSION = "0.1.1";
+const PACKAGE_VERSION = "0.1.2";
 const RETRY_STATUS = new Set([408, 409, 429, 500, 502, 503, 504]);
 const RESERVED_BODY_KEYS = new Set(["temperature", "model", "messages", "stream"]);
 
@@ -127,7 +127,7 @@ export interface IdemcorePostHogClientOptions {
   verifyReceipts?: boolean;
   /** Fail closed: emit the failed $ai_generation event, then throw IdemcoreReceiptError. */
   strictReceipts?: boolean;
-  /** Ed25519 public key to verify receipts against; defaults to the key embedded in each receipt. */
+  /** Ed25519 public key to verify receipts against; defaults to the bundled Idemcore production keys. */
   publicKey?: string | Uint8Array | KeyObject;
   /** Custom fetch implementation, useful for tests. Defaults to globalThis.fetch. */
   fetch?: FetchLike;

@@ -1,6 +1,6 @@
 {
   "name": "@idemcore/datadog",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Datadog LLM Observability integration for Idemcore hosted models with signed receipt verification.",
   "license": "Apache-2.0",
   "author": "Idemcore <dev@idemcore.net>",

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 from typing import Any
 
@@ -21,9 +20,10 @@ from idemcore_openai_agents import (
     IdemcoreAPIError,
     IdemcoreModel,
     IdemcoreModelProvider,
-    canonical_json_bytes,
     verify_receipt,
 )
+
+from receipt_support import SIGNING_KEY, b64u, receipt_body, sign_body
 
 
 def _signed_receipt(
@@ -31,14 +31,9 @@ def _signed_receipt(
     receipt_id: str,
     model: str = DEFAULT_MODEL,
 ) -> dict[str, Any]:
-    unsigned: dict[str, Any] = {
-        "receipt_id": receipt_id,
-        "receipt_version": "r1",
-        "model": model,
-        "key_id": "idemcore-k1",
-    }
-    sig = priv.sign(canonical_json_bytes(unsigned))
-    return {**unsigned, "signature": base64.b64encode(sig).decode("ascii")}
+    unsigned: dict[str, Any] = receipt_body(priv, receipt_id=receipt_id, model=model)
+    sig = sign_body(priv, unsigned)
+    return {**unsigned, "signature": b64u(sig)}
 
 
 def _encode_sse(events: list[dict[str, Any]]) -> bytes:
@@ -64,7 +59,7 @@ def test_provider_get_model_defaults_and_live_models() -> None:
 
 
 def test_get_response_captures_receipt_and_verifies_offline() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     receipt = _signed_receipt(priv, "rcpt_turn_1")
     captured_requests: list[dict[str, Any]] = []
 
@@ -130,7 +125,7 @@ def test_get_response_captures_receipt_and_verifies_offline() -> None:
 
 
 def test_stream_response_emits_deltas_and_captures_receipt() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     receipt = _signed_receipt(priv, "rcpt_stream_1", model="qwen3-coder-30b-a3b-fp8")
 
     sse_events = [
@@ -193,7 +188,7 @@ def test_stream_response_emits_deltas_and_captures_receipt() -> None:
 
 
 def test_runner_tool_call_passthrough_and_multi_turn_receipts() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     rcpt1 = _signed_receipt(priv, "rcpt_tool_turn_1")
     rcpt2 = _signed_receipt(priv, "rcpt_tool_turn_2")
     turn = 0
@@ -290,7 +285,7 @@ def test_runner_tool_call_passthrough_and_multi_turn_receipts() -> None:
 
 
 def test_stream_tool_call_passthrough() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     rcpt1 = _signed_receipt(priv, "rcpt_stream_tc_1")
     rcpt2 = _signed_receipt(priv, "rcpt_stream_tc_2")
     turn = 0

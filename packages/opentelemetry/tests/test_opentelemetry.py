@@ -24,9 +24,10 @@ from idemcore_opentelemetry import (
     verify_receipt,
 )
 from idemcore_opentelemetry._otel import OTEL_AVAILABLE, FallbackSpan, FallbackTracer
-from idemcore_opentelemetry.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-secret-key-value"
@@ -42,16 +43,9 @@ except Exception:  # noqa: BLE001
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -153,7 +147,7 @@ def all_recorded_text(span: Any) -> str:
 
 # ------------------------------------------------------------------ basics
 def test_version_and_exports():
-    assert io.__version__ == "0.1.1"
+    assert io.__version__ == "0.1.2"
     assert io.DEFAULT_BASE_URL == "https://api.idemcore.net/v1"
     assert io.SUPPORTED_MODELS == ("qwen3-30b-a3b-fp8", "qwen3-coder-30b-a3b-fp8", "qwen3-vl-30b-a3b-fp8")
     assert io.OTEL_AVAILABLE is SDK_AVAILABLE or io.OTEL_AVAILABLE
@@ -234,7 +228,7 @@ def test_chat_emits_genai_and_receipt_attributes():
     assert attrs["idemcore.receipt.present"] is True
     assert attrs["idemcore.receipt.sha256"] == compute_receipt_sha256(rec.receipt)
     assert attrs["idemcore.receipt.verified"] is True
-    assert attrs["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert attrs["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert events(span, "idemcore.receipt.verification_failed") == []
     assert status_name(span) == "UNSET"
     assert result.span is not None
@@ -314,7 +308,7 @@ def test_missing_receipt_event_non_strict():
 
 def test_tampered_receipt_event():
     receipt = make_receipt()
-    receipt["output_sha256"] = "f" * 64
+    receipt["output_text_hash"] = "f" * 64
     c = SpanCollector()
     result = make_client(Recorder(receipt=receipt), c).chat("hi")
     assert result.receipt_verified is False
@@ -344,7 +338,7 @@ def test_strict_missing_receipt_raises_and_sets_error():
 
 async def test_strict_tampered_async_raises():
     receipt = make_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     c = SpanCollector()
     client = make_client(Recorder(receipt=receipt), c, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
@@ -363,7 +357,7 @@ def test_pinned_public_key_mismatch():
     other_pub = base64.b64encode(OTHER_KEY.public_key().public_bytes_raw()).decode()
     c = SpanCollector()
     make_client(Recorder(), c, public_key=other_pub).chat("hi")
-    _assert_failure_event(c.spans()[0], "invalid_signature")
+    _assert_failure_event(c.spans()[0], "missing_public_key")
 
 
 def test_verify_disabled_records_presence_without_event():
@@ -381,7 +375,7 @@ def test_no_secrets_in_spans():
     c = SpanCollector()
     make_client(Recorder(), c).chat("hi")
     receipt = make_receipt()
-    receipt["output_sha256"] = "a" * 64
+    receipt["output_text_hash"] = "a" * 64
     make_client(Recorder(receipt=receipt), c, strict_receipts=False).chat("hi")
     make_client(Recorder(status=401), c)
     with pytest.raises(IdemcoreAPIError):
@@ -506,13 +500,13 @@ def test_shared_ledger():
 def test_verify_receipt_valid():
     receipt = make_receipt()
     res = verify_receipt(receipt)
-    assert res.valid and res.reason == "ok" and res.key_id == "idemcore-key-1"
+    assert res.valid and res.reason == "ok" and res.key_id == TEST_KEY_ID
     assert verify_receipt(receipt, expected_sha256=compute_receipt_sha256(receipt)).valid
 
 
 def test_verify_receipt_tampered_and_wrong_key():
     receipt = make_receipt()
-    receipt["seq"] = 5
+    receipt["seed"] = 5
     assert verify_receipt(receipt).reason == "invalid_signature"
     assert verify_receipt(make_receipt(), expected_sha256="0" * 64).reason == "sha256_mismatch"
     other = base64.b64encode(OTHER_KEY.public_key().public_bytes_raw()).decode()
@@ -528,7 +522,7 @@ def test_verify_receipt_missing_signature_and_key():
     receipt = make_receipt()
     unsigned = {k: v for k, v in receipt.items() if k != "signature"}
     assert verify_receipt(unsigned).reason == "missing_signature"
-    nokey = {k: v for k, v in unsigned.items() if k != "public_key"}
+    nokey = {**unsigned, "key_id": "ed25519:" + "0" * 16}
     nokey["signature"] = receipt["signature"]
     assert verify_receipt(nokey).reason == "missing_public_key"
     bad_sig = dict(receipt, signature="zz")
@@ -602,7 +596,7 @@ def test_sdk_in_memory_exporter_spans_and_failure_event():
     )
     client.chat("hi")
     bad = make_receipt()
-    bad["seq"] = 42
+    bad["seed"] = 42
     rec_bad = Recorder(receipt=bad)
     strict = instrument_idemcore(
         tracer_provider=provider,

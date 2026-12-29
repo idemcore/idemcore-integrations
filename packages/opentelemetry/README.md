@@ -69,7 +69,7 @@ print(check.valid, check.reason, check.key_id)
 
 - `verify_receipts=True` (default): records `idemcore.receipt.verified` and adds an `idemcore.receipt.verification_failed` span event when the receipt is missing, malformed, or tampered.
 - `strict_receipts=True`: additionally sets the span status to error and raises `IdemcoreReceiptError`.
-- `public_key=`: pin a known Ed25519 public key instead of the key embedded in the receipt.
+- `public_key=`: use your own Ed25519 public key instead of the bundled Idemcore production keys.
 - `receipt_log_path="receipts.jsonl"`: append one JSON line per call with the receipt and its verification outcome.
 
 ```python
@@ -120,6 +120,10 @@ ruff check .
 ruff format --check .
 python -m build
 ```
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
 
 ## License
 

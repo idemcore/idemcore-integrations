@@ -34,6 +34,8 @@ from idemcore_smolagents import (
     verify_receipt,
 )
 
+from .receipt_support import SIGNING_KEY, receipt_body, sign_body
+
 TEST_KEY = "ic_test_key"
 
 
@@ -43,21 +45,14 @@ def _make_signed_receipt(
     request_id: str = "req_001",
     output_text: str = "hello",
 ) -> tuple[dict[str, Any], Ed25519PrivateKey, bytes]:
-    private_key = Ed25519PrivateKey.generate()
+    private_key = SIGNING_KEY
     public_raw = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw,
         format=serialization.PublicFormat.Raw,
     )
-    receipt: dict[str, Any] = {
-        "schema_version": "r1",
-        "key_id": "ed25519-test-key",
-        "request_id": request_id,
-        "model": model,
-        "output_preview": output_text,
-        "public_key": base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("="),
-    }
+    receipt: dict[str, Any] = receipt_body(private_key, request_id=request_id, model=model, finish_reason=output_text)
     canonical = canonical_receipt_bytes(receipt)
-    sig = private_key.sign(canonical)
+    sig = sign_body(private_key, receipt)
     receipt["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return receipt, private_key, public_raw
 
@@ -511,7 +506,7 @@ def test_verify_receipt_valid() -> None:
 def test_verify_receipt_tampered_payload() -> None:
     receipt, _, pub_raw = _make_signed_receipt()
     tampered = dict(receipt)
-    tampered["output_preview"] = "changed"
+    tampered["finish_reason"] = "changed"
     result = verify_receipt(tampered, public_key=pub_raw)
     assert result.valid is False
     assert result.reason == "invalid_signature"
@@ -526,10 +521,10 @@ def test_verify_receipt_sha256_mismatch() -> None:
 
 def test_verify_receipt_wrong_key() -> None:
     receipt, _, _ = _make_signed_receipt()
-    _, _, other_pub = _make_signed_receipt()
+    other_pub = Ed25519PrivateKey.generate().public_key().public_bytes_raw()
     result = verify_receipt(receipt, public_key=other_pub)
     assert result.valid is False
-    assert result.reason == "invalid_signature"
+    assert result.reason == "missing_public_key"
 
 
 def test_verify_receipt_missing() -> None:

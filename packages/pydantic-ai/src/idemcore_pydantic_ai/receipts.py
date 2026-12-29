@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from . import _receipt_l1 as _l1
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -265,7 +267,15 @@ def verify_receipt(
     expected_sha256: str | None = None,
     signature: bytes | str | None = None,
 ) -> ReceiptVerificationResult:
-    """Verify an Idemcore receipt offline using canonical SHA-256 and Ed25519."""
+    """Verify an Idemcore receipt offline using canonical SHA-256 and Ed25519.
+
+    Follows the Idemcore SDK: formats r1, r2 and r6-draft, signed with the
+    ``idemcore-receipt/r1`` domain. Without ``public_key`` the bundled Idemcore
+    production keys apply; a supplied ``public_key`` replaces them. A key carried
+    inside the receipt is not trusted. ``missing_public_key`` means no trusted key
+    matches the receipt's ``key_id``; ``invalid_receipt`` means an unsupported
+    version or a malformed receipt.
+    """
     if not isinstance(receipt, Mapping) or not receipt:
         return ReceiptVerificationResult(valid=False, reason="missing_receipt")
 
@@ -288,65 +298,39 @@ def verify_receipt(
                 hash_verified=False,
             )
 
-    raw_sig = (
-        signature if signature is not None else (receipt.get("signature") or receipt.get("sig"))
-    )
+    def _fail(reason: str) -> ReceiptVerificationResult:
+        return ReceiptVerificationResult(
+            valid=False,
+            reason=reason,
+            receipt_sha256=computed_sha256,
+            key_id=key_id,
+            signature_verified=False,
+            hash_verified=hash_verified,
+        )
+
+    raw_sig = signature if signature is not None else receipt.get("signature")
     if raw_sig is None or (isinstance(raw_sig, str) and not raw_sig.strip()):
-        return ReceiptVerificationResult(
-            valid=False,
-            reason="missing_signature",
-            receipt_sha256=computed_sha256,
-            key_id=key_id,
-            signature_verified=False,
-            hash_verified=hash_verified,
-        )
+        return _fail("missing_signature")
 
-    try:
-        sig_bytes = _decode_bytes(raw_sig, expected_len=64)
-    except ValueError:
-        return ReceiptVerificationResult(
-            valid=False,
-            reason="invalid_signature_encoding",
-            receipt_sha256=computed_sha256,
-            key_id=key_id,
-            signature_verified=False,
-            hash_verified=hash_verified,
-        )
+    if isinstance(signature, (bytes, bytearray)) and len(signature) == 64:
+        raw_sig = _l1.b64u(bytes(signature))
+    if not _l1.is_signature(raw_sig):
+        return _fail("invalid_signature_encoding")
 
-    raw_key = public_key if public_key is not None else receipt.get("public_key")
-    if raw_key is None:
-        return ReceiptVerificationResult(
-            valid=False,
-            reason="missing_public_key",
-            receipt_sha256=computed_sha256,
-            key_id=key_id,
-            signature_verified=False,
-            hash_verified=hash_verified,
-        )
+    trusted: dict[str, bytes] | None = None
+    if public_key is not None:
+        try:
+            trusted = _l1.trusted_keys([_load_public_key(public_key).public_bytes_raw()])
+        except (ValueError, TypeError):
+            return _fail("invalid_public_key")
 
-    try:
-        pub = _load_public_key(raw_key)
-    except Exception:
-        return ReceiptVerificationResult(
-            valid=False,
-            reason="invalid_public_key",
-            receipt_sha256=computed_sha256,
-            key_id=key_id,
-            signature_verified=False,
-            hash_verified=hash_verified,
-        )
-
-    try:
-        pub.verify(sig_bytes, canonical)
-    except InvalidSignature:
-        return ReceiptVerificationResult(
-            valid=False,
-            reason="invalid_signature",
-            receipt_sha256=computed_sha256,
-            key_id=key_id,
-            signature_verified=False,
-            hash_verified=hash_verified,
-        )
+    status, _errors = _l1.verify_l1({**receipt, "signature": raw_sig}, trusted)
+    if status == "invalid_format":
+        return _fail("invalid_receipt")
+    if status == "unknown_key":
+        return _fail("missing_public_key")
+    if status != "ok":
+        return _fail("invalid_signature")
 
     return ReceiptVerificationResult(
         valid=True,

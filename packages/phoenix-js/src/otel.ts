@@ -5,7 +5,7 @@
  */
 
 export const INSTRUMENTATION_NAME = "@idemcore/phoenix";
-export const INSTRUMENTATION_VERSION = "0.1.1";
+export const INSTRUMENTATION_VERSION = "0.1.2";
 
 /** Attribute values accepted on spans (mirrors the OpenTelemetry AttributeValue type). */
 export type AttributeValue =

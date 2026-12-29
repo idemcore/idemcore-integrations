@@ -48,7 +48,7 @@ print(agent.run("What is 19 times 23?"))
 
 receipt = model.last_receipt
 if receipt is not None:
-    check = verify_receipt(receipt, public_key=receipt.get("public_key"))
+    check = verify_receipt(receipt)
     print("Receipt valid:", check.valid, check.receipt_sha256)
 ```
 
@@ -82,7 +82,6 @@ entry = model.last_receipt_entry
 if entry is not None:
     result = verify_receipt(
         entry.receipt,
-        public_key=entry.receipt.get("public_key"),
         expected_sha256=entry.receipt_sha256,
     )
     print(result.valid, result.reason)
@@ -90,6 +89,10 @@ model.clear_receipts()
 ```
 
 Verification runs offline. It recomputes the canonical SHA-256 digest of the receipt payload (signature fields excluded) and checks the Ed25519 signature against the supplied public key.
+
+## Receipt verification keys
+
+Receipt verification follows the Idemcore SDK. It accepts the `r1`, `r2` and `r6-draft` receipt formats and checks the Ed25519 signature over the `idemcore-receipt/r1` domain and the canonical receipt body. By default it trusts the bundled Idemcore production public keys. Pass `public_key` to trust your own key instead.
 
 ## License
 

@@ -24,30 +24,24 @@ from idemcore_lm_eval import (
     IdemcoreConfigError,
     IdemcoreLM,
     ReceiptLedger,
-    canonical_receipt_bytes,
     context_to_messages,
     normalise_until,
     truncate_at_stop,
     verify_receipt,
 )
 
+from .receipt_support import SIGNING_KEY, receipt_body, sign_body
+
 TEST_KEY = "ic_test_key"
 
 
 def _make_signed_receipt(model: str = DEFAULT_MODEL) -> tuple[dict[str, Any], bytes]:
-    private_key = Ed25519PrivateKey.generate()
+    private_key = SIGNING_KEY
     public_raw = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
     )
-    receipt: dict[str, Any] = {
-        "schema_version": "r1",
-        "key_id": "ed25519-test-key",
-        "request_id": "req_001",
-        "model": model,
-        "output_preview": "hello",
-        "public_key": base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("="),
-    }
-    sig = private_key.sign(canonical_receipt_bytes(receipt))
+    receipt: dict[str, Any] = receipt_body(private_key, request_id="req_001", model=model, finish_reason="hello")
+    sig = sign_body(private_key, receipt)
     receipt["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return receipt, public_raw
 
@@ -129,7 +123,7 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 # ------------------------------------------------------------------ registry
 def test_package_import_registers_model():
-    assert idemcore_lm_eval.__version__ == "0.1.1"
+    assert idemcore_lm_eval.__version__ == "0.1.2"
     cls = get_model("idemcore")
     assert cls is IdemcoreLM
     assert issubclass(cls, LM)
@@ -499,7 +493,7 @@ def test_verify_receipt_valid():
 
 def test_verify_receipt_tampered_payload():
     receipt, _ = _make_signed_receipt()
-    receipt["output_preview"] = "changed"
+    receipt["finish_reason"] = "changed"
     assert not verify_receipt(receipt).valid
 
 

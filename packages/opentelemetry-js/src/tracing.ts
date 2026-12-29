@@ -152,7 +152,7 @@ export function isErrorStatus(span: unknown): boolean {
 export interface RecordReceiptOptions {
   /** Expected canonical SHA-256 digest of the receipt. */
   receiptSha256?: string | null;
-  /** Ed25519 public key to verify against; defaults to the key embedded in the receipt. */
+  /** Ed25519 public key to verify against; defaults to the bundled Idemcore production keys. */
   publicKey?: string | Uint8Array | KeyObject;
   /** Verify the receipt (default true). When false, `idemcore.receipt.verified` is not set. */
   verify?: boolean;

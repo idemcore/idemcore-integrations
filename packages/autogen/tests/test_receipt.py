@@ -14,11 +14,12 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from idemcore_autogen import (
     IdemcoreReceiptError,
     ReceiptLedger,
-    canonical_json_bytes,
     compute_receipt_sha256,
     extract_receipt_fields,
     verify_receipt,
 )
+
+from receipt_support import SIGNING_KEY, TEST_KEY_ID, receipt_body, sign_body
 
 
 def _signed_receipt(
@@ -26,21 +27,15 @@ def _signed_receipt(
     *,
     receipt_id: str = "rcpt_001",
 ) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "receipt_version": "r1",
-        "receipt_id": receipt_id,
-        "key_id": "idemcore-k1",
-        "model": "qwen3-30b-a3b-fp8",
-        "output_sha256": "b" * 64,
-    }
-    sig = priv.sign(canonical_json_bytes(body))
+    body: dict[str, Any] = receipt_body(priv, receipt_id=receipt_id, model="qwen3-30b-a3b-fp8", output_text_hash="b" * 64)
+    sig = sign_body(priv, body)
     signed = dict(body)
     signed["signature"] = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
     return signed
 
 
 def test_verify_receipt_key_formats() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     pub = priv.public_key()
     raw = pub.public_bytes(Encoding.Raw, PublicFormat.Raw)
     pem = pub.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode("ascii")
@@ -58,17 +53,17 @@ def test_verify_receipt_key_formats() -> None:
         assert res.ok
         assert bool(res) is True
         assert res.receipt_id == "rcpt_001"
-        assert res.key_id == "idemcore-k1"
+        assert res.key_id == TEST_KEY_ID
         assert res.receipt_sha256 == sha
 
 
 def test_verify_receipt_tampered_and_error_cases() -> None:
-    priv = Ed25519PrivateKey.generate()
+    priv = SIGNING_KEY
     raw = priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     receipt = _signed_receipt(priv)
 
     tampered = dict(receipt)
-    tampered["output_sha256"] = "c" * 64
+    tampered["output_text_hash"] = "c" * 64
     res = verify_receipt(tampered, public_key=raw)
     assert not res.ok
     assert any("Ed25519" in err for err in res.errors)

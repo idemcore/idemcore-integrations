@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,6 @@ import {
   IdemcoreTracedClient,
   ReceiptLedger,
   SpanStatusCode,
-  canonicalReceiptBytes,
   computeReceiptSha256,
   createIdemcoreTracedClient,
   instrumentChatFunction,
@@ -33,6 +32,9 @@ import {
   EVENT_RECEIPT_VERIFICATION_FAILED,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-placeholder-value";
 type Call = { url: string; init: RequestInit; body: Record<string, any> };
@@ -49,18 +51,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -149,7 +147,7 @@ describe("IdemcoreTracedClient happy path", () => {
     expect(a["idemcore.receipt.present"]).toBe(true);
     expect(a["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
     expect(a["idemcore.receipt.verified"]).toBe(true);
-    expect(a["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(a["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
     expect(failedEvents(span)).toHaveLength(0);
     expect(isErrorStatus(span)).toBe(false);
   });
@@ -271,7 +269,7 @@ describe("receipt failures", () => {
       "tampered",
       () => {
         const { receipt } = makeSignedReceipt();
-        return { ...receipt, output_preview: "changed" };
+        return { ...receipt, finish_reason: "changed" };
       },
     ],
     [
@@ -333,7 +331,7 @@ describe("receipt failures", () => {
       strictReceipts: true,
     });
     await expect(client.chat("Hi")).rejects.toBeInstanceOf(IdemcoreReceiptError);
-    expect(failedEvents(tracer.spans[0])[0]!.attributes?.["idemcore.receipt.reason"]).toBe("invalid_signature");
+    expect(failedEvents(tracer.spans[0])[0]!.attributes?.["idemcore.receipt.reason"]).toBe("missing_public_key");
   });
 
   it("detects a sha256 mismatch reported by the server", async () => {
@@ -425,7 +423,7 @@ describe("no secret leakage on spans", () => {
       internal_compute: "INTERNAL-COMPUTE-VALUE",
       compute_node: "node-internal-xyz",
     });
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const scenarios: Array<{ body: unknown; strict: boolean; status?: number }> = [
       { body: completion("x", receipt), strict: false },
       { body: completion("x", tampered), strict: false },
@@ -461,7 +459,7 @@ describe("no secret leakage on spans", () => {
         "authorization",
         "EXTRA-HEADER-SECRET",
         String(receipt.signature),
-        String(receipt.public_key),
+        "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
         "INTERNAL-COMPUTE-VALUE",
         "node-internal-xyz",
       ]) {
@@ -502,7 +500,7 @@ describe("OpenTelemetry compatibility", () => {
     expect(spans[0]!.attributes["gen_ai.request.temperature"]).toBe(0);
     expect(spans[0]!.attributes["gen_ai.usage.output_tokens"]).toBe(7);
     expect(spans[0]!.attributes["idemcore.receipt.sha256"]).toBe(computeReceiptSha256(receipt));
-    expect(spans[0]!.attributes["idemcore.receipt.key_id"]).toBe("ed25519-test-key");
+    expect(spans[0]!.attributes["idemcore.receipt.key_id"]).toBe(TEST_KEY_ID);
   });
 
   it("makes the client span active and nests it under a parent span (startActiveSpan pattern)", async () => {
@@ -598,7 +596,7 @@ describe("ReceiptLedger, JSONL log and verifyReceipt", () => {
     expect(ledger.size).toBe(1);
     const last = ledger.lastReceipt!;
     last.key_id = "mutated";
-    expect(ledger.lastReceipt!.key_id).toBe("ed25519-test-key");
+    expect(ledger.lastReceipt!.key_id).toBe(TEST_KEY_ID);
     ledger.clearReceipts();
     expect(ledger.size).toBe(0);
   });

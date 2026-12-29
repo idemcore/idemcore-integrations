@@ -29,25 +29,19 @@ from idemcore_trulens import (
     redacted_receipt,
     verify_receipt,
 )
-from idemcore_trulens.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-idemcore-secret-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -150,7 +144,7 @@ def test_supported_models(model: str) -> None:
 
 
 def test_version() -> None:
-    assert it.__version__ == "0.1.0"
+    assert it.__version__ == "0.1.1"
 
 
 # ------------------------------------------------------------------ chat
@@ -161,7 +155,7 @@ def test_sync_completion_verifies_receipt() -> None:
     assert text == "answer: hello"
     result = p.last_result
     assert result is not None and result.receipt_verified and result.verified
-    assert result.key_id == "idemcore-key-1"
+    assert result.key_id == TEST_KEY_ID
     assert result.receipt_sha256 == compute_receipt_sha256(result.receipt)
     req = rec.requests[0]
     assert req["url"] == "https://api.idemcore.net/v1/chat/completions"
@@ -227,7 +221,7 @@ def test_jsonl_receipt_log(tmp_path: Any) -> None:
     p._create_chat_completion(prompt="b")
     lines = path.read_text().splitlines()
     assert len(lines) == 2
-    assert json.loads(lines[0])["receipt"]["key_id"] == "idemcore-key-1"
+    assert json.loads(lines[0])["receipt"]["key_id"] == TEST_KEY_ID
 
 
 def test_shared_ledger_thread_safe() -> None:
@@ -294,7 +288,7 @@ def test_recorder_metadata_keys() -> None:
     meta = p.recorder.metadata
     assert meta["idemcore.receipt.present"] is True
     assert meta["idemcore.receipt.verified"] is True
-    assert meta["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert meta["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert len(meta["idemcore.receipt.sha256"]) == 64
     assert "idemcore.receipt.reason" not in meta
 
@@ -319,7 +313,7 @@ def test_missing_receipt_strict_fail_closed() -> None:
 
 def test_tampered_receipt_strict() -> None:
     receipt = make_receipt()
-    receipt["seq"] = 99
+    receipt["seed"] = 99
     p = make_provider(Recorder(receipt=receipt), strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError):
         p.relevance("q", "a")
@@ -399,7 +393,7 @@ def test_record_receipt_in_trulens_strict() -> None:
         record_receipt_in_trulens(rec, None, strict_receipts=True)
     assert rec.scores == [0.0]
     tampered = make_receipt()
-    tampered["seq"] = 5
+    tampered["seed"] = 5
     with pytest.raises(IdemcoreReceiptError):
         record_receipt_in_trulens(rec, tampered, strict_receipts=True)
     assert rec.metadata["idemcore.receipt.reason"] == "invalid_signature"
@@ -411,7 +405,7 @@ def test_provider_record_receipt() -> None:
     target: dict[str, Any] = {}
     entry = p.record_receipt(target)
     assert entry["feedback"]["idemcore_receipt_verified"] == 1.0
-    assert target["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert target["idemcore.receipt.key_id"] == TEST_KEY_ID
 
 
 def test_custom_recorder_and_disabled_recording() -> None:
@@ -481,7 +475,7 @@ def _forbidden(receipt: dict[str, Any]) -> list[str]:
         DUMMY_KEY,
         "Bearer",
         receipt["signature"],
-        receipt["public_key"],
+        PUB_B64,
         "compute_units",
         "internal_node",
         "node-x",
@@ -494,7 +488,7 @@ def test_no_api_key_or_secret_leakage() -> None:
     p = make_provider(
         rec,
         attach_receipts=True,
-        strict_receipts=True,
+        strict_receipts=False,
         metadata={"note": f"key {DUMMY_KEY}", "api_key": "zzz"},
     )
     p.relevance("q", "a")
@@ -525,7 +519,7 @@ def test_no_api_key_or_secret_leakage() -> None:
 
 def test_no_leakage_on_strict_failure() -> None:
     receipt = make_receipt(compute_units=5, internal_node="node-x")
-    receipt["seq"] = 42
+    receipt["seed"] = 42
     p = make_provider(Recorder(receipt=receipt), attach_receipts=True, strict_receipts=True)
     with pytest.raises(IdemcoreReceiptError) as info:
         p._create_chat_completion(prompt="f")

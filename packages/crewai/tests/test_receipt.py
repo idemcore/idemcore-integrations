@@ -14,30 +14,23 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from idemcore_crewai import (
     IdemcoreReceiptError,
     ReceiptLedger,
-    canonical_json_bytes,
     compute_receipt_sha256,
     extract_receipt,
     extract_receipt_fields,
     verify_receipt,
 )
 
+from receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
 
 def _make_signed_receipt(
     payload: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], Ed25519PrivateKey]:
-    priv = Ed25519PrivateKey.generate()
-    unsigned = dict(
-        payload
-        or {
-            "receipt_id": "rcpt_crewai_001",
-            "receipt_version": "r1",
-            "model": "qwen3-30b-a3b-fp8",
-            "key_id": "key_test_01",
-        }
-    )
-    sig = priv.sign(canonical_json_bytes(unsigned))
+    priv = SIGNING_KEY
+    unsigned = receipt_body(priv, **payload) if payload else receipt_body(priv, receipt_id="rcpt_crewai_001", model="qwen3-30b-a3b-fp8")
+    sig = sign_body(priv, unsigned)
     signed = dict(unsigned)
-    signed["signature"] = sig.hex()
+    signed["signature"] = b64u(sig)
     return signed, priv
 
 
@@ -52,7 +45,7 @@ def test_verify_receipt_with_raw_hex_pem_and_jwk_keys() -> None:
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     ).decode("utf-8")
-    jwk_pub = {"kty": "OKP", "crv": "Ed25519", "x": base64.urlsafe_b64encode(raw_pub).decode()}
+    jwk_pub = {"kty": "OKP", "crv": "Ed25519", "x": base64.urlsafe_b64encode(raw_pub).decode().rstrip("=")}
 
     expected_sha = compute_receipt_sha256(signed)
 
@@ -61,7 +54,7 @@ def test_verify_receipt_with_raw_hex_pem_and_jwk_keys() -> None:
         assert result.ok is True
         assert bool(result) is True
         assert result.receipt_id == "rcpt_crewai_001"
-        assert result.key_id == "key_test_01"
+        assert result.key_id == TEST_KEY_ID
         assert result.receipt_sha256 == expected_sha
         assert result.errors == []
 

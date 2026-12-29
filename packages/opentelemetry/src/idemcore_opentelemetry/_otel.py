@@ -19,7 +19,7 @@ from types import TracebackType
 from typing import Any
 
 INSTRUMENTATION_NAME = "idemcore_opentelemetry"
-INSTRUMENTATION_VERSION = "0.1.1"
+INSTRUMENTATION_VERSION = "0.1.2"
 
 try:  # pragma: no cover - depends on the optional extra
     from opentelemetry import trace as _otel_trace

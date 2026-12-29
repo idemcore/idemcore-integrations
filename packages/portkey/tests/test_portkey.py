@@ -35,9 +35,10 @@ from idemcore_portkey import (
     verify_receipt,
 )
 from idemcore_portkey import receipts as receipts_mod
-from idemcore_portkey.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, TEST_KEY_ID, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 OTHER_KEY = Ed25519PrivateKey.generate()
 DUMMY_KEY = "test-idemcore-secret-value"
@@ -45,16 +46,9 @@ DUMMY_PK = "test-portkey-secret-value"
 
 
 def make_receipt(n: int = 1, **extra: Any) -> dict[str, Any]:
-    payload = {
-        "model": "qwen3-30b-a3b-fp8",
-        "seq": n,
-        "key_id": "idemcore-key-1",
-        "output_sha256": f"{n:064x}",
-        "public_key": PUB_B64,
-        **extra,
-    }
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class Recorder:
@@ -159,7 +153,7 @@ def snapshot(obj: Any) -> str:
 
 # ------------------------------------------------------------------ package
 def test_version_and_exports() -> None:
-    assert ip.__version__ == "0.1.0"
+    assert ip.__version__ == "0.1.1"
     for name in (
         "IdemcorePortkeyClient",
         "AsyncIdemcorePortkeyClient",
@@ -245,7 +239,7 @@ def test_direct_sync_records_metadata_and_feedback() -> None:
     assert md["idemcore.receipt.present"] is True
     assert md["idemcore.receipt.verified"] is True
     assert md["idemcore.receipt.sha256"] == compute_receipt_sha256(result.receipt)
-    assert md["idemcore.receipt.key_id"] == "idemcore-key-1"
+    assert md["idemcore.receipt.key_id"] == TEST_KEY_ID
     assert "idemcore.receipt.reason" not in md
     assert md["idemcore_receipt_verified"] == 1
     fb = entry["feedback"]
@@ -539,7 +533,7 @@ def test_missing_receipt_records_zero_feedback() -> None:
 
 def test_tampered_receipt_records_reason() -> None:
     bad = make_receipt()
-    bad["seq"] = 99
+    bad["seed"] = 99
     logger = FallbackPortkeyLogger()
     make_client(Recorder(receipt=bad), portkey_logger=logger).chat("t")
     md = logger.entries[0]["metadata"]
@@ -587,7 +581,7 @@ def test_strict_mode_passes_on_valid_receipt() -> None:
 def test_strict_proxy_mode_records_then_raises() -> None:
     logger = FallbackPortkeyLogger()
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     client = make_client(
         Recorder(receipt=bad),
         mode="proxy",
@@ -640,7 +634,7 @@ def test_payload_stored_redacted() -> None:
     assert "signature" not in content and "public_key" not in content
     assert receipt["signature"] not in text and PUB_B64 not in text
     assert "node-secret" not in text
-    assert content["key_id"] == "idemcore-key-1"
+    assert content["key_id"] == TEST_KEY_ID
 
 
 def test_no_payload_by_default() -> None:
@@ -685,7 +679,7 @@ def test_no_api_key_or_secret_leakage() -> None:
     direct_result = direct.chat("leak http", metadata={"token": DUMMY_PK})
 
     bad = make_receipt()
-    bad["signature"] = base64.b64encode(b"\x00" * 64).decode()
+    bad["signature"] = b64u(b"\x00" * 64)
     dict_target: dict[str, Any] = {}
     list_target: list[Any] = []
 
@@ -789,8 +783,8 @@ def test_ledger_returns_copies() -> None:
     client.chat("l")
     last = client.last_receipt
     assert last is not None
-    last["seq"] = -1
-    assert client.last_receipt["seq"] == 1
+    last["seed"] = -1
+    assert client.last_receipt["seed"] == 1
     assert len(client.receipts) == 1
     assert client.ledger.last_receipt_entry is not None
     assert len(client.ledger.receipt_entries) == 1
@@ -807,9 +801,9 @@ def test_verify_receipt_cases() -> None:
     assert verify_receipt(None).reason == "missing_receipt"
     no_sig = {k: v for k, v in receipt.items() if k != "signature"}
     assert verify_receipt(no_sig).reason == "missing_signature"
-    no_key = {k: v for k, v in receipt.items() if k != "public_key"}
+    no_key = {**receipt, "key_id": "ed25519:" + "0" * 16}
     assert verify_receipt(no_key).reason == "missing_public_key"
-    assert verify_receipt({**receipt, "public_key": "zz"}).reason == "invalid_public_key"
+    assert verify_receipt(receipt, public_key="zz").reason == "invalid_public_key"
 
 
 # ----------------------------------------------------------------- targets

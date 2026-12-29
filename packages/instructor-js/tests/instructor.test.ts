@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,6 @@ import {
   IdemcoreInstructor,
   IdemcoreValidationError,
   ReceiptLedger,
-  canonicalReceiptBytes,
   createIdemcoreInstructor,
   extractJson,
   readReceiptLog,
@@ -19,6 +18,9 @@ import {
   IDEMCORE_MODELS,
 } from "../src/index.js";
 import createDefault from "../src/index.js";
+import { TEST_KEY_ID, receiptBody, signBody, testKeyPair, useTestKey } from "./receipt-support.js";
+
+useTestKey();
 
 const TEST_KEY = "test-key-not-a-secret";
 const FENCE = "\u0060\u0060\u0060";
@@ -36,18 +38,14 @@ async function tmpFile(name = "receipts.jsonl") {
 }
 
 function makeSignedReceipt(extra: Record<string, unknown> = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey, publicKey } = testKeyPair();
   const rawPub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  const receipt: Record<string, unknown> = {
-    schema_version: "r1",
-    key_id: "ed25519-test-key",
+  const receipt: Record<string, unknown> = receiptBody({
     request_id: "req_001",
     model: "qwen3-30b-a3b-fp8",
-    output_preview: "xin chao",
-    public_key: rawPub.toString("base64url"),
-    ...extra,
-  };
-  receipt.signature = cryptoSign(null, canonicalReceiptBytes(receipt), privateKey).toString("base64url");
+    finish_reason: "xin chao",
+    ...extra,});
+  receipt.signature = signBody(privateKey, receipt).toString("base64url");
   return { receipt, privateKey, publicKey, rawPub };
 }
 
@@ -583,7 +581,7 @@ describe("offline receipt verification", () => {
     expect(v.valid).toBe(true);
     expect(v.reason).toBe("ok");
     expect(v.signatureVerified).toBe(true);
-    expect(v.keyId).toBe("ed25519-test-key");
+    expect(v.keyId).toBe(TEST_KEY_ID);
   });
 
   it("accepts an explicit public key and expected digest", () => {
@@ -595,7 +593,7 @@ describe("offline receipt verification", () => {
 
   it("rejects a tampered payload", () => {
     const { receipt } = makeSignedReceipt();
-    const tampered = { ...receipt, output_preview: "changed" };
+    const tampered = { ...receipt, finish_reason: "changed" };
     const v = verifyReceipt(tampered);
     expect(v.valid).toBe(false);
     expect(v.reason).toBe("invalid_signature");
@@ -603,10 +601,10 @@ describe("offline receipt verification", () => {
 
   it("rejects a signature from the wrong key", () => {
     const { receipt } = makeSignedReceipt();
-    const other = makeSignedReceipt();
+    const other = { rawPub: generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32) };
     const v = verifyReceipt(receipt, { publicKey: other.rawPub });
     expect(v.valid).toBe(false);
-    expect(v.reason).toBe("invalid_signature");
+    expect(v.reason).toBe("missing_public_key");
   });
 
   it("fails closed on missing, malformed or unsigned receipts", () => {
@@ -620,9 +618,9 @@ describe("offline receipt verification", () => {
     expect(verifyReceipt(unsigned).reason).toBe("missing_signature");
     expect(verifyReceipt({ ...receipt, signature: "!!!" }).valid).toBe(false);
     const noKey = { ...receipt };
-    delete noKey.public_key;
+    noKey.key_id = "ed25519:" + "0".repeat(16);
     expect(verifyReceipt(noKey).reason).toBe("missing_public_key");
-    expect(verifyReceipt({ ...receipt, public_key: "zz" }).reason).toBe("invalid_public_key");
+    expect(verifyReceipt(receipt, { publicKey: "zz" }).reason).toBe("invalid_public_key");
   });
 
   it("verifies independently of key order in the receipt", () => {

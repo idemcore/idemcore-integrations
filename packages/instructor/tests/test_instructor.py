@@ -24,16 +24,17 @@ from idemcore_instructor import (
     from_idemcore,
     verify_receipt,
 )
-from idemcore_instructor.receipts import canonical_receipt_bytes
 
-KEY = Ed25519PrivateKey.generate()
+from .receipt_support import SIGNING_KEY, b64u, receipt_body, sign_body
+
+KEY = SIGNING_KEY
 PUB_B64 = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 
 
 def make_receipt(n: int, **extra: Any) -> dict[str, Any]:
-    payload = {"model": "qwen3-30b-a3b-fp8", "seq": n, "output_sha256": f"{n:064x}", **extra}
-    sig = KEY.sign(canonical_receipt_bytes(payload))
-    return {**payload, "signature": base64.b64encode(sig).decode()}
+    payload = receipt_body(KEY, model="qwen3-30b-a3b-fp8", seed=n, output_text_hash=f"{n:064x}", **extra)
+    sig = sign_body(KEY, payload)
+    return {**payload, "signature": b64u(sig)}
 
 
 class User(BaseModel):
@@ -217,8 +218,8 @@ def test_validation_retry_records_both_receipts_and_forces_temperature():
     assert user.age == 31
     assert len(rec.requests) == 2
     assert [r["temperature"] for r in rec.requests] == [0.0, 0.0]
-    assert [r["seq"] for r in c.receipts] == [1, 2]
-    assert c.last_receipt["seq"] == 2
+    assert [r["seed"] for r in c.receipts] == [1, 2]
+    assert c.last_receipt["seed"] == 2
     assert all(
         verify_receipt(e.receipt, public_key=PUB_B64, expected_sha256=e.receipt_sha256).valid
         for e in c.receipt_entries
@@ -278,7 +279,7 @@ async def test_async_create_and_retry():
     user = await c.create(response_model=User, messages=MSGS, max_retries=2, temperature=0.3)
     assert user.age == 31
     assert [r["temperature"] for r in rec.requests] == [0.0, 0.0]
-    assert [r["seq"] for r in c.receipts] == [1, 2]
+    assert [r["seed"] for r in c.receipts] == [1, 2]
     await c.close()
 
 
@@ -384,7 +385,7 @@ def test_sse_receipt_capture():
         transport=ii.ReceiptCaptureTransport(httpx.MockTransport(handler), ledger)
     )
     client.post("https://api.idemcore.net/v1/chat/completions", content=b"not json")
-    assert [r["seq"] for r in ledger.receipts] == [1, 2]
+    assert [r["seed"] for r in ledger.receipts] == [1, 2]
 
 
 def test_non_completion_paths_untouched():
@@ -405,7 +406,7 @@ def test_non_completion_paths_untouched():
 
 
 def test_verify_receipt_valid():
-    r = make_receipt(1, public_key=PUB_B64)
+    r = make_receipt(1)
     res = verify_receipt(r, expected_sha256=compute_receipt_sha256(r))
     assert res.valid and res.reason == "ok" and res.signature_verified
 
@@ -417,9 +418,9 @@ def test_verify_receipt_explicit_public_key():
 
 
 def test_verify_receipt_tampered():
-    r = make_receipt(3, public_key=PUB_B64)
+    r = make_receipt(3)
     digest = compute_receipt_sha256(r)
-    r["seq"] = 99
+    r["seed"] = 99
     res = verify_receipt(r)
     assert not res.valid and res.reason == "invalid_signature"
     res2 = verify_receipt(r, expected_sha256=digest)
@@ -430,7 +431,7 @@ def test_verify_receipt_wrong_key():
     r = make_receipt(4)
     other = Ed25519PrivateKey.generate().public_key()
     res = verify_receipt(r, public_key=other)
-    assert not res.valid and res.reason == "invalid_signature"
+    assert not res.valid and res.reason == "missing_public_key"
 
 
 def test_verify_receipt_missing():
@@ -439,8 +440,8 @@ def test_verify_receipt_missing():
     r = make_receipt(5)
     del r["signature"]
     assert verify_receipt(r).reason == "missing_signature"
-    r2 = make_receipt(6)
+    r2 = make_receipt(6, key_id="ed25519:" + "0" * 16)
     assert verify_receipt(r2).reason == "missing_public_key"
-    r3 = make_receipt(7, public_key=PUB_B64)
+    r3 = make_receipt(7)
     r3["signature"] = "!!!"
     assert verify_receipt(r3).reason == "invalid_signature_encoding"
